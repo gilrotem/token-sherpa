@@ -1,0 +1,68 @@
+{
+  "env": {
+    "TOKEN_SHERPA_OWNER": "the owner",
+    "TOKEN_SHERPA_TOP_MODEL": "fable",
+    "TOKEN_SHERPA_BUILD_MODEL": "opus",
+    "TOKEN_SHERPA_OPUS_OK": "",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet"
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          { "type": "command", "command": "python ~/.claude/hooks/check_map.py", "timeout": 10 }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": "python ~/.claude/hooks/owner_intent.py", "timeout": 5 },
+          { "type": "command", "command": "python ~/.claude/hooks/search_streak.py", "timeout": 5 }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          { "type": "command", "command": "python ~/.claude/hooks/instruction_bash_guard.py", "timeout": 5 },
+          { "type": "command", "command": "python ~/.claude/hooks/bash_log_guard.py", "timeout": 5 }
+        ]
+      },
+      {
+        "matcher": "Read",
+        "hooks": [
+          { "type": "command", "command": "python ~/.claude/hooks/read_size_guard.py", "timeout": 5 }
+        ]
+      },
+      {
+        "matcher": "Agent|Task|mcp__ccd_session__start_session",
+        "hooks": [
+          { "type": "command", "command": "python ~/.claude/hooks/spawn_model_guard.py", "timeout": 5 }
+        ]
+      },
+      {
+        "matcher": "Glob|Grep|Bash|PowerShell",
+        "hooks": [
+          { "type": "command", "command": "python ~/.claude/hooks/search_streak.py", "timeout": 5 }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Read|Edit|Write",
+        "hooks": [
+          { "type": "command", "command": "python ~/.claude/hooks/search_streak.py", "timeout": 5 }
+        ]
+      },
+      {
+        "matcher": "Write",
+        "hooks": [
+          { "type": "command", "command": "python ~/.claude/hooks/map_register.py", "timeout": 5 }
+        ]
+      }
+    ]
+  }
+}
