@@ -50,21 +50,6 @@ sub-tasks). Both were removed on 2026-12-08: a role table decides the model befo
 owner's choice of a session model is not a choice for every sub-task. What remains is the forced, explicit
 choice per call, and the ask before the top tier.
 
-## context_limit.py
-
-Events: UserPromptSubmit and Stop. The context is the latest main-thread call's input + cache write + cache
-read, read from the end of the session's transcript (`routing_lib.context_tokens`).
-
-| State | Decision |
-|---|---|
-| context < SOFT | silent |
-| prompt, context >= SOFT | one line of `additionalContext`: take no new task; finish, record state at its sources, start the next session for open work, say this one can be archived |
-| prompt, context >= HARD | the same, stronger; `spawn_model_guard` denies new subagents (start_session stays open: it is the hand-over) |
-| Stop, context >= HARD | `block` once per session with the close-out recipe; never on `stop_hook_active`, never twice |
-
-The owner's prompt is never blocked. What a hook cannot do: end or archive a session, prevent auto-compaction,
-or check that what was recorded is complete. Those stay written rules.
-
 ## read_size_guard.py
 
 Event: PreToolUse, matcher `Read`.

@@ -60,7 +60,6 @@ So: cut the calls (searching, wrong-tier subagents) and cut the context that rid
 | Piece | What it does |
 |---|---|
 | `spawn_model_guard.py` | Every subagent and new session names its model, chosen for the task (a call without one is denied); a top-tier subagent always gets a one-click `ask`. No model is tied to a role. Reminds the caller to pass MAP.md to subagents. |
-| `context_limit.py` | Past a context limit read from the session's own transcript (default 200K soft, 280K hard), every prompt is told to take no new task, record state at its sources, hand open work to the next session and close; past the hard limit new subagents are refused and the turn's end is stopped once for that close-out. |
 | `read_size_guard.py` | Append-only logs over 40 KB are never read whole (hard deny, 400-line cap); other big text files get a one-time speed bump. |
 | `bash_log_guard.py` | The same log rule for `cat`, `Get-Content`, `python` and friends in the shell. |
 | `instruction_bash_guard.py` | A shell command that writes to CLAUDE.md, CLAUDE.local.md, `.claude/rules/` or a profile asks first. |
@@ -110,7 +109,6 @@ Keep the clone where it is; moving it means updating the paths in settings.json.
    |---|---|---|
    | `TOKEN_SHERPA_OWNER` | `the owner` | how hook messages refer to you |
    | `TOKEN_SHERPA_TOP_MODEL` | `fable` | the top model, asked before a subagent or new session uses it. `fable` in the author's setup; set yours |
-   | `TOKEN_SHERPA_CONTEXT_SOFT` / `_HARD` | `200000` / `280000` | context tokens (`200k` works) past which a session takes no new task / takes no new work and is stopped once to close out |
    | `TOKEN_SHERPA_STATE` | `~/.claude/hooks/state` | per-session hook state |
    | `TOKEN_SHERPA_MAP_IGNORE` | (empty) | extra folder-name substrings `map_register` ignores |
    | `TOKEN_SHERPA_SKIP_DIRS` | (empty) | extra folder names `check_map` and `catalog.py` never walk into |
