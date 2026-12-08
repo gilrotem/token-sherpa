@@ -166,6 +166,28 @@ def main() -> None:
               extra={"transcript_path": high})
         check("Agent past hard: denied, points to the next session", decision(o) == "deny"
               and "start_session" in o["hookSpecificOutput"]["permissionDecisionReason"], o)
+        # Probe 2026-12-08 (session eed04712): the session's first call. PreToolUse fired before the assistant
+        # line carrying that call's usage was written, so no usage was found and the Agent call passed.
+        first = write(os.path.join(tmp, "first.jsonl"), json.dumps({"type": "user", "message": {"content": "go"}}) + chr(10))
+        call_line = {"type": "assistant", "isSidechain": False, "message": {"id": "m1", "usage": {
+            "input_tokens": 2, "cache_creation_input_tokens": 21147, "cache_read_input_tokens": 24055},
+            "content": [{"type": "tool_use", "id": "toolu_first", "name": "Agent"}]}}
+
+        def late_write():
+            time.sleep(0.6)
+            with open(first, "a", encoding="utf-8") as f:
+                f.write(json.dumps(call_line) + chr(10))
+        import threading
+        threading.Thread(target=late_write).start()
+        p3 = subprocess.run([sys.executable, os.path.join(HOOKS, "spawn_model_guard.py")],
+                            input=json.dumps({**base, "session_id": s, "transcript_path": first,
+                                              "tool_use_id": "toolu_first", "tool_name": "Agent",
+                                              "tool_input": {"subagent_type": "general-purpose", "model": "haiku",
+                                                             "prompt": "list files in docs/"}}).encode(),
+                            capture_output=True, timeout=30,
+                            env={**ENV, "TOKEN_SHERPA_CONTEXT_SOFT": "1k", "TOKEN_SHERPA_CONTEXT_HARD": "2k"})
+        check("first call of a session, usage line written after PreToolUse: Agent denied past hard",
+              b'"deny"' in p3.stdout and b"hard limit" in p3.stdout, p3.stdout)
         o = A({"subagent_type": "builder", "model": "sonnet", "prompt": "build src/x.ts"},
               extra={"transcript_path": mid})
         check("Agent past soft only: passes", decision(o) is None, o)

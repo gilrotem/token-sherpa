@@ -76,8 +76,8 @@ def main() -> None:
 
     if tool in ("Agent", "Task"):  # "Task" in older Claude Code versions
         if not data.get("agent_id"):
-            from routing_lib import context_tokens
-            ctx = context_tokens(data.get("transcript_path") or "")
+            from routing_lib import call_context
+            ctx = call_context(data.get("transcript_path") or "", str(data.get("tool_use_id") or ""))
             if ctx is not None and ctx >= cfg.CONTEXT_HARD:
                 out("deny", f"This session's context ({ctx // 1000}K) is past its hard limit "
                             f"({cfg.CONTEXT_HARD // 1000}K): it takes no new delegations. Record state at its "

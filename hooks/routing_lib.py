@@ -31,9 +31,10 @@ def read_stdin() -> dict:
 
 # ---------- session context ----------
 
-def context_tokens(transcript_path: str, tail_bytes: int = 4 * 1024 * 1024) -> int | None:
+def context_tokens(transcript_path: str, tail_bytes: int = 4 * 1024 * 1024, need: str = "") -> int | None:
     """Context size of the session's latest main-thread call: input + cache write + cache read of the last
-    assistant message with a usage block (subagent lines skipped). None when it cannot be read."""
+    assistant message with a usage block (subagent lines skipped). None when it cannot be read.
+    need: return only from a line containing this text (a tool_use id), else None."""
     try:
         with open(transcript_path, "rb") as f:
             f.seek(0, 2)
@@ -43,7 +44,7 @@ def context_tokens(transcript_path: str, tail_bytes: int = 4 * 1024 * 1024) -> i
     except (OSError, TypeError):
         return None
     for line in reversed(lines):
-        if '"usage"' not in line or '"assistant"' not in line:
+        if '"usage"' not in line or '"assistant"' not in line or (need and need not in line):
             continue
         try:
             d = json.loads(line)
@@ -56,6 +57,23 @@ def context_tokens(transcript_path: str, tail_bytes: int = 4 * 1024 * 1024) -> i
             continue
         return int(u.get("input_tokens") or 0) + int(u.get("cache_creation_input_tokens") or 0) +             int(u.get("cache_read_input_tokens") or 0)
     return None
+
+
+def call_context(transcript_path: str, tool_use_id: str = "", wait: float = 3.0) -> int | None:
+    """Context of the call that made this tool request. PreToolUse can fire before Claude Code writes that
+    call's assistant line (always so on a session's first call), so wait up to `wait` seconds for the line
+    carrying tool_use_id; then fall back to the latest main-thread usage."""
+    import time
+    if tool_use_id:
+        end = time.time() + wait
+        while True:
+            ctx = context_tokens(transcript_path, need=tool_use_id)
+            if ctx is not None or time.time() >= end:
+                break
+            time.sleep(0.15)
+        if ctx is not None:
+            return ctx
+    return context_tokens(transcript_path)
 
 # ---------- protected logs ----------
 
