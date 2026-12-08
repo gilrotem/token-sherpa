@@ -22,6 +22,11 @@
             "type": "command",
             "command": "python /path/to/token-sherpa/hooks/search_streak.py",
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "python /path/to/token-sherpa/hooks/context_limit.py",
+            "timeout": 5
           }
         ]
       }
@@ -90,6 +95,17 @@
           {
             "type": "command",
             "command": "python /path/to/token-sherpa/hooks/map_register.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python /path/to/token-sherpa/hooks/context_limit.py",
             "timeout": 5
           }
         ]

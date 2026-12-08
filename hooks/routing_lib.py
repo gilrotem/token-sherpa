@@ -1,5 +1,5 @@
 """Shared helpers for the token-sherpa hooks and tools (MAP.md resolution and parsing, protected logs,
-search-command detection). Imported by spawn_model_guard, read_size_guard, bash_log_guard, check_map,
+search-command detection, session context size). Imported by spawn_model_guard, read_size_guard, bash_log_guard, check_map,
 search_streak, map_register and tools/routing/*. Stdlib only; every caller fails open."""
 from __future__ import annotations
 
@@ -28,6 +28,34 @@ def read_stdin() -> dict:
     data = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace") or "{}")
     return data if isinstance(data, dict) else {}
 
+
+# ---------- session context ----------
+
+def context_tokens(transcript_path: str, tail_bytes: int = 4 * 1024 * 1024) -> int | None:
+    """Context size of the session's latest main-thread call: input + cache write + cache read of the last
+    assistant message with a usage block (subagent lines skipped). None when it cannot be read."""
+    try:
+        with open(transcript_path, "rb") as f:
+            f.seek(0, 2)
+            size = f.tell()
+            f.seek(max(0, size - tail_bytes))
+            lines = f.read().decode("utf-8", "replace").splitlines()
+    except (OSError, TypeError):
+        return None
+    for line in reversed(lines):
+        if '"usage"' not in line or '"assistant"' not in line:
+            continue
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        if d.get("type") != "assistant" or d.get("isSidechain"):
+            continue
+        u = (d.get("message") or {}).get("usage") or {}
+        if not u:
+            continue
+        return int(u.get("input_tokens") or 0) + int(u.get("cache_creation_input_tokens") or 0) +             int(u.get("cache_read_input_tokens") or 0)
+    return None
 
 # ---------- protected logs ----------
 

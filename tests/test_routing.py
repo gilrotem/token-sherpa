@@ -135,6 +135,54 @@ def main() -> None:
                                           "tool_input": {"prompt": "do x", "model": "sonnet"}})
         check("start_session with a model passes", o is None, o)
 
+        # ---------- context limit (context_limit.py + spawn_model_guard) ----------
+        def tx(name: str, ctx: int) -> str:
+            line = {"type": "assistant", "isSidechain": False, "message": {"id": name, "usage": {
+                "input_tokens": 10, "cache_creation_input_tokens": 990, "cache_read_input_tokens": ctx - 1000,
+                "output_tokens": 50}}}
+            side = {"type": "assistant", "isSidechain": True, "message": {"id": "s", "usage": {
+                "input_tokens": 5, "cache_read_input_tokens": 1000}}}
+            return write(os.path.join(tmp, f"{name}.jsonl"), json.dumps(line) + chr(10) + json.dumps(side) + chr(10))
+        low, mid, high = tx("low", 150_000), tx("mid", 210_000), tx("high", 300_000)
+        P = lambda path, **kw: hook("context_limit.py", {**base, "session_id": kw.get("session", s),
+                                                         "transcript_path": path,
+                                                         "hook_event_name": kw.get("event", "UserPromptSubmit"),
+                                                         "prompt": "next task", **kw.get("extra", {})})
+        check("context below soft: silent", P(low) is None)
+        o = P(mid)
+        check("context past soft: no-new-task notice", "Take no new task" in context(o) and "210K" in context(o), o)
+        o = P(high)
+        check("context past hard: hard notice", "hard limit" in context(o) and "refused" in context(o), o)
+        check("context: subagent payload ignored", P(high, extra={"agent_id": "a1"}) is None)
+        sc = sid("ctx-stop")
+        o = P(high, session=sc, event="Stop")
+        check("Stop past hard: blocks once with the close-out", (o or {}).get("decision") == "block"
+              and "archived" in (o or {}).get("reason", ""), o)
+        check("Stop past hard: not a second time", P(high, session=sc, event="Stop") is None)
+        check("Stop with stop_hook_active: never blocks", P(high, session=sid("ctx-active"), event="Stop",
+                                                           extra={"stop_hook_active": True}) is None)
+        check("Stop below hard: silent", P(mid, session=sid("ctx-mid"), event="Stop") is None)
+        o = A({"subagent_type": "builder", "model": "sonnet", "prompt": "build src/x.ts"},
+              extra={"transcript_path": high})
+        check("Agent past hard: denied, points to the next session", decision(o) == "deny"
+              and "start_session" in o["hookSpecificOutput"]["permissionDecisionReason"], o)
+        o = A({"subagent_type": "builder", "model": "sonnet", "prompt": "build src/x.ts"},
+              extra={"transcript_path": mid})
+        check("Agent past soft only: passes", decision(o) is None, o)
+        o = A({"subagent_type": "builder", "model": "sonnet", "prompt": "build src/x.ts"},
+              extra={"transcript_path": high, "agent_id": "a1"})
+        check("Agent from inside a subagent: no context refusal", decision(o) is None, o)
+        o = hook("spawn_model_guard.py", {**base, "session_id": s, "transcript_path": high,
+                                          "tool_name": "mcp__ccd_session__start_session",
+                                          "tool_input": {"prompt": "continue x", "model": "sonnet"}})
+        check("start_session past hard: open (the hand-over route)", o is None, o)
+        p2 = subprocess.run([sys.executable, os.path.join(HOOKS, "context_limit.py")],
+                            input=json.dumps({**base, "session_id": s, "transcript_path": low,
+                                              "hook_event_name": "UserPromptSubmit"}).encode(),
+                            capture_output=True, timeout=30,
+                            env={**ENV, "TOKEN_SHERPA_CONTEXT_SOFT": "1k", "TOKEN_SHERPA_CONTEXT_HARD": "2000"})
+        check("env override: tiny limits fire on a small session", b"hard limit" in p2.stdout, p2.stdout)
+
         # ---------- instruction_bash_guard ----------
         I = lambda cmd: decision(hook("instruction_bash_guard.py", {**base, "session_id": s, "tool_name": "Bash",
                                                                      "tool_input": {"command": cmd}}))

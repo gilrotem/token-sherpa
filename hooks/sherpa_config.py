@@ -7,6 +7,9 @@ arrays); the defaults below. Keep personal names and paths in that file, not in 
 
     TOKEN_SHERPA_OWNER        how hook messages name the person in charge     default: "the owner"
     TOKEN_SHERPA_TOP_MODEL    the model a subagent or new session asks before using  default: "fable"
+    TOKEN_SHERPA_CONTEXT_SOFT  context tokens past which a session takes no new task  default: 200000
+    TOKEN_SHERPA_CONTEXT_HARD  context tokens past which new subagents are refused and the session is
+                              stopped once to record state and hand over               default: 280000
     TOKEN_SHERPA_STATE        folder for per-session hook state  default: ~/.claude/hooks/state
     TOKEN_SHERPA_MAP_IGNORE   extra folder-name substrings map_register ignores (comma list)
     TOKEN_SHERPA_SKIP_DIRS    extra folder names check_map and catalog.py never walk into (comma list)
@@ -59,6 +62,18 @@ OWNER = _env("TOKEN_SHERPA_OWNER", "the owner")
 
 TOP_MODEL = _env("TOKEN_SHERPA_TOP_MODEL", "fable").lower()
 
+
+
+def _int(name: str, default: int) -> int:
+    raw = _raw(name).lower().replace("_", "").replace(",", "")
+    try:
+        return int(float(raw[:-1]) * 1000) if raw.endswith("k") else int(raw) if raw else default
+    except ValueError:
+        return default
+
+
+CONTEXT_SOFT = _int("TOKEN_SHERPA_CONTEXT_SOFT", 200_000)
+CONTEXT_HARD = max(_int("TOKEN_SHERPA_CONTEXT_HARD", 280_000), CONTEXT_SOFT)
 STATE_DIR = os.path.expanduser(_env("TOKEN_SHERPA_STATE", os.path.join("~", ".claude", "hooks", "state")))
 MAP_IGNORE_EXTRA = tuple(x.lower() for x in _list("TOKEN_SHERPA_MAP_IGNORE"))
 SKIP_DIRS_EXTRA = {x.lower() for x in _list("TOKEN_SHERPA_SKIP_DIRS")}

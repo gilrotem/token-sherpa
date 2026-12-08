@@ -5,6 +5,8 @@ The rule it serves: the model (and thinking level) is chosen per task by four th
 capability it needs, the quality it must reach, and efficiency. No model is tied to a role, and the model
 the owner picks for a session serves that session only: it opens nothing for its sub-tasks.
 
+- Agent from a main session whose context is past CONTEXT_HARD -> deny: no new delegations; record state and
+  hand the open work to the next session (start_session stays open for that).
 - Agent with no `model` -> deny: name the model in the call, chosen for this task. An agent file's default
   is a starting point, never the silent choice.
 - Agent on the top tier -> "ask" (one-click approval), always, whatever the session runs on and whatever
@@ -73,6 +75,15 @@ def main() -> None:
     top = cfg.TOP_MODEL
 
     if tool in ("Agent", "Task"):  # "Task" in older Claude Code versions
+        if not data.get("agent_id"):
+            from routing_lib import context_tokens
+            ctx = context_tokens(data.get("transcript_path") or "")
+            if ctx is not None and ctx >= cfg.CONTEXT_HARD:
+                out("deny", f"This session's context ({ctx // 1000}K) is past its hard limit "
+                            f"({cfg.CONTEXT_HARD // 1000}K): it takes no new delegations. Record state at its "
+                            f"sources and start the next session (start_session, explicit model, a brief) for "
+                            f"the open work.")
+                return
         if not model:
             out("deny", f"Name the subagent's model in the call (`model`), {CHOOSE}. An agent file's "
                         f"default is a starting point, not the choice.")
