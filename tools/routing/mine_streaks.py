@@ -28,7 +28,7 @@ for _cand in (os.environ.get("TOKEN_SHERPA_HOOKS", ""), os.path.join(_HERE, ".."
         sys.path.insert(0, os.path.abspath(_cand))
         break
 from routing_lib import (find_map, is_placeholder, map_tokens, resolve_token,  # noqa: E402
-                         tool_is_search)
+                         bash_reads_file, tool_is_search)
 
 STALE_DAYS = 90
 
@@ -99,7 +99,9 @@ def streaks_in(path: str) -> list[dict]:
                     run = []
                 elif tool in ("Glob", "Grep", "Bash", "PowerShell"):
                     try:
-                        if tool_is_search(tool, ti, cwd):
+                        if tool in ("Bash", "PowerShell") and bash_reads_file(str(ti.get("command") or ""), cwd):
+                            run = []                       # a shell read ends the streak, as the hook counts it
+                        elif tool_is_search(tool, ti, cwd):
                             run.append(short(tool, ti))
                     except Exception:
                         pass

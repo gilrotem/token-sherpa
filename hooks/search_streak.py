@@ -1,7 +1,9 @@
 """Search-streak hook (routing map): a run of searches with nothing read gets a nudge, then a stop.
 
-Events: PreToolUse on Glob|Grep|Bash|PowerShell counts a search; PostToolUse on Read|Edit|Write and
-UserPromptSubmit reset the count. State per session_id in <state dir>/streak-<session>.json.
+Events: PreToolUse on Glob|Grep|Bash|PowerShell counts a search; PostToolUse on Read|Edit|Write,
+UserPromptSubmit, and a shell command that reads a named file (routing_lib.bash_reads_file: cat, head, tail,
+sed, Get-Content, diff, jq, grep on a file), reset the count. A command that both reads and searches is a
+read. State per session_id in <state dir>/streak-<session>.json.
 Counted (routing_lib.tool_is_search): Glob and Grep, except a path that is a single existing file or lies in
 a code tree (src/, app/, components/, lib/, wp-content/themes|plugins/, node_modules/); shell commands whose
 pipeline head is find, ls, dir, tree, rg, grep, Get-ChildItem, gci or Select-String (a grep on a named file
@@ -16,7 +18,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sherpa_config as cfg  # noqa: E402
-from routing_lib import tool_is_search  # noqa: E402
+from routing_lib import bash_reads_file, tool_is_search  # noqa: E402
 
 STATE = cfg.STATE_DIR
 WARN, STOP = 3, 6
@@ -52,6 +54,12 @@ def main() -> None:
             save(p, 0)
         return
     if event != "PreToolUse":
+        return
+    ti = data.get("tool_input") or {}
+    if tool in ("Bash", "PowerShell") and bash_reads_file(str(ti.get("command") or ""),
+                                                          data.get("cwd") or os.getcwd()):
+        if os.path.exists(p):
+            save(p, 0)
         return
     if not tool_is_search(tool, data.get("tool_input") or {}, data.get("cwd") or os.getcwd()):
         return

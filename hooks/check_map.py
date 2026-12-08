@@ -15,7 +15,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from routing_lib import (IMAGE_EXT, MAP_CAP, find_map, is_placeholder, map_files, map_tokens,  # noqa: E402
                          resolve_token, token_exists)
 
-SKIP_DIRS = {"verify", ".secrets", "node_modules", ".git"}
+import sherpa_config as cfg  # noqa: E402
+
+CATALOG = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "routing",
+                                       "catalog.py")).replace("\\", "/")
+SKIP_DIRS = {"verify", ".secrets", "node_modules", ".git"} | cfg.SKIP_DIRS_EXTRA
 MAX_BROKEN = 6
 
 
@@ -53,7 +57,7 @@ def check(start: str) -> list[str]:
             n = newer_images(os.path.dirname(cat), os.path.getmtime(cat))
             if n:
                 issues.append(f"Stale catalog: {tok} ({n} newer image{'s' if n > 1 else ''}); "
-                              f"run python ~/.claude/tools/routing/catalog.py {os.path.dirname(tok) or '.'}")
+                              f"run python {CATALOG} {os.path.dirname(tok) or '.'}")
     for tok in broken[:MAX_BROKEN]:
         issues.insert(0, f"MAP broken: {tok}")
     if len(broken) > MAX_BROKEN:

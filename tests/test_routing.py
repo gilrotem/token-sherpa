@@ -22,8 +22,12 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOOKS = os.path.join(REPO, "hooks")
 TOOLS = os.path.join(REPO, "tools", "routing")
 STATE = tempfile.mkdtemp(prefix="sherpa-state-")
-ENV = {**os.environ, "TOKEN_SHERPA_STATE": STATE, "TOKEN_SHERPA_OPUS_OK": "my-role", "PYTHONUTF8": "1"}
-for _k in ("TOKEN_SHERPA_TOP_MODEL", "TOKEN_SHERPA_BUILD_MODEL", "TOKEN_SHERPA_OWNER", "TOKEN_SHERPA_READ_SKIP"):
+CONFIG = os.path.join(STATE, "token-sherpa.json")   # never the user's own ~/.claude/token-sherpa.json
+ENV = {**os.environ, "TOKEN_SHERPA_STATE": STATE, "TOKEN_SHERPA_OPUS_OK": "my-role", "PYTHONUTF8": "1",
+       "TOKEN_SHERPA_CONFIG": CONFIG}
+for _k in [k for k in ENV if k.startswith("TOKEN_SHERPA_") and k not in ("TOKEN_SHERPA_STATE",
+                                                                           "TOKEN_SHERPA_OPUS_OK",
+                                                                           "TOKEN_SHERPA_CONFIG")]:
     ENV.pop(_k, None)
 RUN = uuid.uuid4().hex[:8]
 SESSIONS: set[str] = set()
@@ -161,6 +165,14 @@ def main() -> None:
         check("small log passes", R({"file_path": small_log}) is None)
         b1, b2 = R({"file_path": big}), R({"file_path": big})
         check("other big file: speed bump once then pass", decision(b1) == "deny" and b2 is None, (b1, b2))
+        os.makedirs(STATE, exist_ok=True)
+        write(CONFIG, json.dumps({"OWNER": "Dana", "READ_SKIP": ["decisions.md"], "READ_SKIP_PLUGIN": "kp"}))
+        check("config file: READ_SKIP_PLUGIN set, plugin off -> log still denied",
+              decision(R({"file_path": log})) == "deny")
+        write(os.path.join(proj, ".claude", "settings.json"), json.dumps({"enabledPlugins": {"kp@market": True}}))
+        check("config file: plugin enabled in project -> left to that plugin", R({"file_path": log}) is None)
+        os.remove(os.path.join(proj, ".claude", "settings.json"))
+        os.remove(CONFIG)
 
         # ---------- bash_log_guard ----------
         B = lambda cmd, tool="Bash": decision(hook("bash_log_guard.py", {**base, "session_id": sr, "tool_name": tool,
@@ -169,11 +181,19 @@ def main() -> None:
                     "head -n 50 spec/DECISIONS.md", "tail -n 400 runs.jsonl", "tail runs.jsonl",
                     "echo '## D-002' >> spec/DECISIONS.md", "git log -p spec/DECISIONS.md", "ls -la spec/DECISIONS.md",
                     "cat spec/DECISIONS.md | grep D-001", "wc -l runs.jsonl", f"stat '{log}'",
-                    "cat CHANGELOG.md", "cat missing/DECISIONS.md"]:
+                    "cat CHANGELOG.md", "cat missing/DECISIONS.md",
+                    # false denies seen in live sessions (2026-12-04..08)
+                    "n=$(grep -n '^## D-001' spec/DECISIONS.md | cut -d: -f1); sed -n \"${n},$((n+18))p\" spec/DECISIONS.md | awk 'NR==1'",
+                    "sed -n \"$(grep -n '^## D-001' spec/DECISIONS.md | cut -d: -f1),+25p\" spec/DECISIONS.md",
+                    "sed -n '854,890p;5275,5300p;7697,7716p' spec/DECISIONS.md",
+                    "grep -c \"\" spec/DECISIONS.md", "grep -l '' spec/DECISIONS.md",
+                    "python -c \"import json\nfor l in open('runs.jsonl'): print(json.loads(l)['id'])\"",
+                    "node read.js runs.jsonl"]:
             check(f"bash allow: {cmd[:60]}", B(cmd) is None)
         for cmd in ["cat spec/DECISIONS.md", "sed '1,99999p' spec/DECISIONS.md", "sed -n '1,9999p' spec/DECISIONS.md",
                     "head -n 5000 runs.jsonl", "tail -n +5 runs.jsonl", "awk '{print}' runs.jsonl",
-                    "python -c \"import json; print(open('runs.jsonl').read())\"", "node read.js runs.jsonl",
+                    "python -c \"import json; print(open('runs.jsonl').read())\"",
+                    "sed -n '1,300p;400,700p' spec/DECISIONS.md", "sed -n '1,$p' spec/DECISIONS.md",
                     "less spec/DECISIONS.md", "grep '' spec/DECISIONS.md", f"cat \"{log}\"",
                     "cd x; cat spec/DECISIONS.md | sort"]:
             check(f"bash deny: {cmd[:60]}", B(cmd) == "deny")
@@ -222,7 +242,6 @@ def main() -> None:
         check("grep in a pipe tail exempt", S("Bash", {"command": "git log | grep fix"}) is None)
         check("single-file Grep exempt", S("Grep", {"pattern": "D-001", "path": log}) is None)
         check("code-tree Grep exempt", S("Grep", {"pattern": "x", "path": os.path.join(proj, "src")}) is None)
-        check("bash grep -n on a named file exempt", S("Bash", {"command": f"grep -n D-001 \"{log}\""}) is None)
         o6 = S("Grep", {"pattern": "z"})
         check("streak denies at 6", decision(o6) == "deny" and "6 searches" in o6["hookSpecificOutput"]["permissionDecisionReason"], o6)
         S("Read", {"file_path": log}, event="PostToolUse", agent_id="a1")
@@ -233,6 +252,15 @@ def main() -> None:
         S("Grep", {"pattern": "c"})
         hook("search_streak.py", {**base, "session_id": st, "hook_event_name": "UserPromptSubmit", "prompt": "איפה הלוגו?"})
         check("reset on prompt", S("Grep", {"pattern": "d"}) is None)
+        S("Grep", {"pattern": "e"})
+        check("shell read in the same command is a read, not a search",
+              S("Bash", {"command": f"ls brand; cat \"{log}\" | head -5"}) is None)
+        S("Grep", {"pattern": "f"})
+        S("Grep", {"pattern": "g"})
+        oh = S("Grep", {"pattern": "h"})
+        check("streak counts from zero after a shell read", "3 searches" in context(oh), oh)
+        check("bash grep -n on a named file is a read and resets",
+              S("Bash", {"command": f"grep -n D-001 \"{log}\""}) is None and S("Grep", {"pattern": "i"}) is None)
 
         # ---------- map_register ----------
         sm = sid("register")

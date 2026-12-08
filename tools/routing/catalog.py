@@ -18,7 +18,13 @@ import sys
 import tempfile
 
 IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp", ".avif", ".gif", ".svg")
-SKIP = {"verify", ".secrets", "node_modules", ".git"}
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "hooks"))
+try:
+    import sherpa_config as _cfg  # noqa: E402
+    _EXTRA = _cfg.SKIP_DIRS_EXTRA
+except ImportError:
+    _EXTRA = set()
+SKIP = {"verify", ".secrets", "node_modules", ".git"} | _EXTRA
 STATUS = ("approved", "rejected", "rejects", "drafts", "_archive", "archive")
 
 

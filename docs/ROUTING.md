@@ -81,8 +81,8 @@ Put these in your global `CLAUDE.md` (short habit; the hooks enforce the parts t
 4. Move private paths, sibling folders and gitignored media into `MAP.local.md`; add it to `.gitignore`;
    add `@MAP.local.md` to `CLAUDE.local.md`.
 5. Replace the removed CLAUDE.md section with `@MAP.md`.
-6. Run `python ~/.claude/hooks/check_map.py <project>`: no output means no broken paths and under 8 KB.
-7. For asset folders: `python ~/.claude/tools/routing/catalog.py <folder>` and point a row at the catalog.
+6. Run `python /path/to/token-sherpa/hooks/check_map.py <project>`: no output means no broken paths and under 8 KB.
+7. For asset folders: `python /path/to/token-sherpa/tools/routing/catalog.py <folder>` and point a row at the catalog.
 
 Migrate dormant projects when they are next opened for real work, not in a bulk sweep: maps nobody uses go
 stale.

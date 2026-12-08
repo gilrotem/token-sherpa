@@ -148,5 +148,5 @@ and substrings from `TOKEN_SHERPA_MAP_IGNORE`. Honours `MAP.local.md`.
 
 ```bash
 echo '{"tool_name":"Agent","session_id":"t1","cwd":".","tool_input":{"subagent_type":"Explore","model":"opus","prompt":"find x"}}' \
-  | python ~/.claude/hooks/spawn_model_guard.py
+  | python /path/to/token-sherpa/hooks/spawn_model_guard.py
 ```

@@ -10,14 +10,14 @@ kit includes the scripts to measure yours first.
 
 ```
 token-sherpa/
-  hooks/        8 guard and map hooks + shared lib + config     -> ~/.claude/hooks/
-  tools/routing mine_streaks.py, catalog.py                     -> ~/.claude/tools/routing/
-  tools/measure usage, sub, startup, startparts, chain, launches (run from anywhere)
+  hooks/        8 guard and map hooks + shared lib + config     (run in place)
+  tools/routing mine_streaks.py, catalog.py                     (run in place)
+  tools/measure weekly, usage, sub, startup, startparts, chain, launches (run in place)
   agents/       builder, executor, mechanic, reviewer           -> ~/.claude/agents/
   skills/       translate-last                                  -> ~/.claude/skills/
   templates/    MAP.template.md
   examples/     settings.hooks.example.json
-  tests/        test_routing.py (103 checks)
+  tests/        test_routing.py, test_weekly.py
   docs/         ROUTING.md, GUARDS.md, MEASURE.md, LOOP.md
 ```
 
@@ -83,23 +83,28 @@ git clone https://github.com/gilrotem/token-sherpa.git
 cd token-sherpa
 
 # 1. Run the tests first (they never touch ~/.claude)
-python tests/test_routing.py          # expect: 103 passed, 0 failed
+python tests/test_routing.py          # expect: 0 failed
+python tests/test_weekly.py
 
-# 2. Copy the pieces
-mkdir -p ~/.claude/hooks ~/.claude/tools/routing ~/.claude/agents ~/.claude/skills
-cp hooks/*.py ~/.claude/hooks/
-cp tools/routing/*.py ~/.claude/tools/routing/
+# 2. Agents and the skill are copied (Claude Code loads them only from ~/.claude)
+mkdir -p ~/.claude/agents ~/.claude/skills
 cp agents/*.md ~/.claude/agents/              # skip any you already have under the same name
 cp -r skills/translate-last ~/.claude/skills/
 ```
 
-3. **Merge** `examples/settings.hooks.example.json` into `~/.claude/settings.json`. Do not overwrite: add
-   the `env` keys and append each hook entry to the matching event array you already have.
+Hooks and tools are **not** copied: settings.json points at this clone, so the clone is the one copy that
+runs and `git pull` is the upgrade. (A copied hook drifts from the repo the first time either side is fixed.)
+Keep the clone where it is; moving it means updating the paths in settings.json.
+
+3. **Merge** `examples/settings.hooks.example.json` into `~/.claude/settings.json`. Do not overwrite: append
+   each hook entry to the matching event array you already have, and replace `/path/to/token-sherpa` with
+   the absolute path of your clone.
    - On macOS/Linux, if `python` is not on your PATH, change `python` to `python3` in the commands.
-   - On Windows the commands run through Git Bash, so `~` expands. If your setup runs hooks elsewhere, use
-     absolute paths.
    - Older Claude Code versions name the subagent tool `Task`; the matcher already includes both.
-4. **Configure** in the `env` block (or edit `hooks/sherpa_config.py`):
+4. **Configure** in your private file `~/.claude/token-sherpa.json` (outside the repo, so names and paths
+   never enter it; another path via `TOKEN_SHERPA_CONFIG`). Keys are the names below without the
+   `TOKEN_SHERPA_` prefix; a list may be a JSON array. An environment variable of the full name wins over the
+   file. Example: `{"OWNER": "Dana", "OPUS_OK": ["my-role"], "SKIP_DIRS": ["moodboards"]}`
 
    | Variable | Default | Meaning |
    |---|---|---|
@@ -107,12 +112,15 @@ cp -r skills/translate-last ~/.claude/skills/
    | `TOKEN_SHERPA_TOP_MODEL` | `fable` | the top tier, asked before a subagent uses it. `fable` is the top tier in the author's setup; if your top tier is Opus, set `opus` here |
    | `TOKEN_SHERPA_BUILD_MODEL` | `opus` | the build tier, whitelisted agents only (set to `sonnet` if Opus is your top tier) |
    | `TOKEN_SHERPA_READ_MODEL` / `_MECH_MODEL` | `sonnet` / `haiku` | named in the guidance text |
-   | `TOKEN_SHERPA_OPUS_OK` | (empty) | extra agent types allowed on the build tier, comma separated; `=a,b` replaces the defaults |
+   | `TOKEN_SHERPA_OPUS_OK` | (empty) | extra agent types allowed on the build tier; `=a,b` replaces the defaults |
    | `TOKEN_SHERPA_MODEL_ALIASES` | (empty) | other ways you write a model name, e.g. in another script: `fable:<alias>,opus:<alias>` |
    | `TOKEN_SHERPA_STATE` | `~/.claude/hooks/state` | per-session hook state |
    | `TOKEN_SHERPA_MAP_IGNORE` | (empty) | extra folder-name substrings `map_register` ignores |
+   | `TOKEN_SHERPA_SKIP_DIRS` | (empty) | extra folder names `check_map` and `catalog.py` never walk into |
    | `TOKEN_SHERPA_READ_SKIP` | (empty) | basenames `read_size_guard` leaves to another guard |
-   | `CLAUDE_CODE_SUBAGENT_MODEL` | `sonnet` | what a subagent runs on when nobody sets a model |
+   | `TOKEN_SHERPA_READ_SKIP_PLUGIN` | (empty) | with it, `READ_SKIP` applies only in projects that enable this plugin |
+   | `TOKEN_SHERPA_PRICES_JSON` | (placeholders) | path to a prices file for `weekly.py` cost columns |
+   | `CLAUDE_CODE_SUBAGENT_MODEL` | `sonnet` | (settings.json `env`) what a subagent runs on when nobody sets a model |
 
 5. **Write the habit** in your global `~/.claude/CLAUDE.md`. Hooks enforce; CLAUDE.md states the habit. A
    starting point:

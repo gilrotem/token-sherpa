@@ -7,7 +7,8 @@ Why: sessions opened by reading whole logs and state files (a 1.2 MB decision lo
   over MAX_LINES, is denied every time (no repeat pass), for subagents too.
 - Other text files over LIMIT with neither offset nor limit: turned back once per session and path; the
   same Read sent again passes.
-- TOKEN_SHERPA_READ_SKIP (comma list of basenames) leaves files to another guard you already run.
+- READ_SKIP (sherpa_config: basenames) leaves files to another guard you already run; with READ_SKIP_PLUGIN
+  set, only in projects where that plugin is enabled.
 Fails open: any error allows the call.
 """
 import json
@@ -15,11 +16,11 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sherpa_config as cfg  # noqa: E402
 
 LIMIT = 40_000  # bytes, about 10K tokens of English
 MAX_LINES = 400
 TEXT = (".md", ".txt", ".jsonl", ".log", ".csv", ".tsv", ".ndjson")
-SKIP_NAMES = {x.strip().lower() for x in os.environ.get("TOKEN_SHERPA_READ_SKIP", "").split(",") if x.strip()}
 
 
 def deny(reason: str) -> None:
@@ -36,7 +37,8 @@ def main() -> None:
     if not path:
         return
     name = os.path.basename(path)
-    if name.lower() in SKIP_NAMES:
+    if name.lower() in cfg.READ_SKIP and (not cfg.READ_SKIP_PLUGIN
+                                          or cfg.plugin_enabled_above(path, cfg.READ_SKIP_PLUGIN)):
         return
     size = os.path.getsize(path)
     if size <= LIMIT:

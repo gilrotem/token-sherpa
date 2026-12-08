@@ -17,6 +17,9 @@ MAP_CAP = 8_192             # MAP.md + MAP.local.md, bytes
 IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp", ".avif", ".gif", ".svg")
 CODE_TREES = ("src", "app", "components", "lib", "node_modules")
 SEARCH_CMDS = {"find", "ls", "dir", "tree", "rg", "grep", "get-childitem", "gci", "select-string"}
+# Shell commands that read a named file into the conversation: a read, as the Read tool is.
+READ_CMDS = {"cat", "type", "head", "tail", "sed", "less", "more", "bat", "nl", "get-content", "gc", "diff",
+             "cmp", "jq", "grep", "rg", "select-string"}
 
 
 def read_stdin() -> dict:
@@ -218,6 +221,27 @@ def bash_is_search(cmd: str, cwd: str) -> bool:
         if fw in ("grep", "rg", "select-string") and args and os.path.isfile(resolve_arg(cwd, args[-1])):
             continue                              # grep -n on a named file: the ID recipe
         return True
+    return False
+
+
+def bash_reads_file(cmd: str, cwd: str) -> bool:
+    """True when a pipeline head of a shell command reads a named, existing file (cat/head/tail/sed/
+    Get-Content/diff/jq, or grep on a named file). Such a command is a read, so it ends a search streak even
+    when another part of it searches."""
+    if re.search(r"(ssh|wp)", cmd or ""):
+        return False
+    for pipe in split_segments(cmd):
+        ws = words(pipe[0])
+        if first_word(ws) not in READ_CMDS:
+            continue
+        for a in ws[1:]:
+            if a.startswith("-") or any(ch in a for ch in "*?$`"):
+                continue
+            try:
+                if os.path.isfile(resolve_arg(cwd, a)):
+                    return True
+            except (OSError, ValueError):
+                continue
     return False
 
 

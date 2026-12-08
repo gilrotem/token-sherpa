@@ -31,6 +31,7 @@ So there are two levers: fewer calls, and less context riding each call.
 | `tools/measure/startparts.py [--group name=substr]` | What is in that start-up load? SessionStart hook output, deferred tool names, skills listing, agent listing, MCP instructions, first message. |
 | `tools/measure/chain.py <folder>` | How big is the CLAUDE.md chain (plus `@imports` and rules) a folder loads? |
 | `tools/measure/launches.py [--group name=substr]` | Which subagent types run on which explicit model? How many tool calls are file searches? |
+| `tools/measure/weekly.py --a d1:d2 --b d2:d3` | Did harness efficiency move week over week? Normalised metrics, each with the lever it reflects. See below. |
 | `tools/routing/mine_streaks.py [--project p] [--map dir]` | Which searches ended where? The owner's words before each streak of 3+ searches and the file finally read; stale MAP rows. |
 
 `--group name=substring` merges transcript folders (Claude Code names them after the cwd with separators
@@ -70,6 +71,45 @@ blocks are exact.
    and the hook denies (grep the transcripts for `permissionDecisionReason` text to count false denies).
 
 Change one thing at a time where you can; a week of different work moves every number.
+
+## Week over week: `weekly.py`
+
+One standing report that compares two windows (or the last N weeks) on normalised numbers only, because
+workload can vary 30x from one day to the next. Raw totals appear only as context.
+
+    python tools/measure/weekly.py --a 2026-11-27:2026-12-04 --b 2026-12-04:2026-12-11 [--group name=substr ...]
+                                   [--json out.json] [--md out.md] [--tz +02:00]
+    python tools/measure/weekly.py --weeks 2        # last N complete 7-day windows ending today
+
+Dates are inclusive start, exclusive end, in the `--tz` offset (default: local time). A call belongs to a
+window by its transcript timestamp, not by file date. Each table is `Metric | A | B | Δ | Lever`; Δ is a
+percent change, or percentage points for shares. `--json` dumps every number.
+
+| Section | Metric | Lever it reflects |
+|---|---|---|
+| 1 | calls, sessions (main; subagent runs), active days, calls per session | workload, turns per task |
+| 2 | input, cache write, cache read, output per call (mean), main vs subagent | cache busting, context, verbosity |
+| 3 | context per call (input + cache write + cache read): mean, median, p90 | fixed load + orientation reads |
+| 4 | cache hit ratio = cache read / context | idle gaps, cache busting |
+| 5 | cost per call, per session, total (price-weighted) | context x model tier |
+| 6 | share of calls and of cost by model family, main vs subagent | routing rule |
+| 7 | subagent share of calls and context, launches per session, launches by type x explicit model | delegation and routing rule |
+| 8 | compaction events per 100 sessions | session length |
+| 9 | hook denies per 1K tool calls, by reason; retries of the same tool within 3 calls of a deny | guard false positives |
+| 10 | share of tool calls that search (Glob, Grep, shell `find`/`ls`/`grep`/`rg`) | MAP.md, search guard |
+| 11 | median context of call 1 and call 10 of main sessions | fixed load, orientation reads |
+| 12 | top 10 sessions and project groups by cost in the latest window | where to look next |
+| 13 | share of calls over 150K and over 300K context | session length, compaction |
+
+**Prices.** Cost uses the `PRICES` table at the top of `weekly.py` (USD per million tokens for input, cache
+write, cache read and output, per model family matched as a substring of the model name). The shipped values
+are placeholders: set your own, or point `TOKEN_SHERPA_PRICES_JSON` at a JSON file with the same shape. All
+cache writes are priced at the 5-minute rate. Shares and ratios that do not involve cost are exact.
+
+**Counting rules.** A hook deny is a tool result marked as an error that contains `hook error:`,
+`permissionDecisionReason` or `blocking error`; its reason is the first 40 characters after the marker, with
+digits replaced by `N`. A compaction is a `compact_boundary` system line, or a compact summary with no
+boundary just before it. Subagent launches are `Agent`/`Task` calls in main transcripts.
 
 ## Other things worth checking
 
