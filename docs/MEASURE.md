@@ -103,8 +103,10 @@ percent change, or percentage points for shares. `--json` dumps every number.
 
 **Prices.** Cost uses the `PRICES` table at the top of `weekly.py` (USD per million tokens for input, cache
 write, cache read and output, per model family matched as a substring of the model name). The shipped values
-are placeholders: set your own, or point `TOKEN_SHERPA_PRICES_JSON` at a JSON file with the same shape. All
-cache writes are priced at the 5-minute rate. Shares and ratios that do not involve cost are exact.
+are placeholders: set your own, or point `TOKEN_SHERPA_PRICES_JSON` (or the config key `PRICES_JSON`) at a
+JSON file with the same shape. Cache writes are split by lifetime: 5-minute writes at `cache_write`, 1-hour
+writes (`ephemeral_1h_input_tokens`) at `cache_write_1h`, default 2x input. Keys starting with `_` are ignored.
+Shares and ratios that do not involve cost are exact.
 
 **Counting rules.** A hook deny is a tool result marked as an error that contains `hook error:`,
 `permissionDecisionReason` or `blocking error`; its reason is the first 40 characters after the marker, with
