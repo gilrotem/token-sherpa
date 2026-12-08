@@ -20,11 +20,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python /path/to/token-sherpa/hooks/owner_intent.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
             "command": "python /path/to/token-sherpa/hooks/search_streak.py",
             "timeout": 5
           }

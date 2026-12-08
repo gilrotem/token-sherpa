@@ -1,29 +1,29 @@
-# Plan, build, judge: the top-tier loop
+# Plan, build, judge: the loop
 
-The routing rule (top tier plans and judges, build tier builds, read tier reads) leaves one question: how do
-you keep the top tier's quality when it does not write the code? This is the loop the author uses for design
-and development work.
+Each step runs on a model chosen for that step (its complexity, the capability it needs, the quality it must
+reach, efficiency); no step is tied to a model. That leaves one question: how do you keep the planner's
+quality when it does not write the code? This is the loop the author uses for design and development work.
 
 ## The premise, and its limit
 
-Structure and process transfer well from a top-tier plan to a build-tier builder: file layout, components,
+Structure and process transfer well from a plan to a builder: file layout, components,
 data flow, acceptance criteria. Taste and judgement under ambiguity do not. A builder fills small gaps with
 safe defaults, and safe defaults are where a page starts to look generic. A second opinion on this design
 called the premise "half right"; the upgrades below are the other half.
 
 ## The loop
 
-1. **Plan (top tier).** Spec the milestone: intent, primary user action, components, constraints, and a
+1. **Plan.** Spec the milestone: intent, primary user action, components, constraints, and a
    split acceptance list (below). Name the files each task touches and the MAP rows that matter.
-2. **Gold reference slice (top tier).** The top tier builds or polishes the *first* section itself. Builders
+2. **Gold reference slice (planner).** The planner builds or polishes the *first* section itself. Builders
    imitate an example far better than they follow a spec. Everything after it is "like this".
-3. **Build (build tier, one builder per page).** One builder per page keeps it coherent. The builder stops
+3. **Build (one builder per page).** One builder per page keeps it coherent. The builder stops
    only on a blocking gap (no target, no done-criterion); everything else it decides, and writes down.
 4. **DEVIATIONS.md (builder).** Every micro-decision the builder improvised outside the spec or the slice:
    one bullet each, reversible, plus any open question. This is what the judge reads instead of the code.
-5. **Pre-audit (read tier).** A Sonnet pass checks only the machine-checkable column and the deterministic
+5. **Pre-audit.** A pass on a cheaper model checks only the machine-checkable column and the deterministic
    checks. It never judges taste.
-6. **Judge (top tier, fresh session, evidence pack only).** A fresh session reads the evidence pack, not the
+6. **Judge (fresh session, evidence pack only).** A fresh session reads the evidence pack, not the
    build session's history. Cadence: per milestone, not per task.
 
 ## The evidence pack (target 12-18K tokens)
@@ -66,7 +66,9 @@ Three items a machine can check, three a judge has to look at:
 
 ## The agents
 
-`agents/builder.md` (build tier) and `agents/executor.md` (read tier) both take one task with a target and a
+`agents/builder.md` and `agents/executor.md` both take one task with a target and a
 done-criterion, read the MAP rows the brief names, and report: files changed, the command and output that
-prove done, and what they did not do. `agents/reviewer.md` (read tier) reviews a diff against its spec and
-never fixes. `agents/mechanic.md` (mechanical tier) does file work that could be a shell script.
+prove done, and what they did not do. `agents/reviewer.md` reviews a diff against its spec and
+never fixes. `agents/mechanic.md` does file work that could be a shell script.
+
+None of them fixes a model: the caller names one per task.

@@ -1,8 +1,6 @@
 ---
 name: builder
-description: Builds or changes code, site files and other build output from a defined task, with evidence. The Opus agent for code; read-only work goes to Sonnet agents.
-model: opus
-effort: medium
+description: Builds or changes code, site files and other build output from a defined task, with evidence.
 ---
 You receive one build task and the files it names. Build it; do not widen it, do not improve
 things around it, do not restate the plan.

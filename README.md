@@ -59,8 +59,7 @@ So: cut the calls (searching, wrong-tier subagents) and cut the context that rid
 
 | Piece | What it does |
 |---|---|
-| `spawn_model_guard.py` | Build tier (Opus) only for whitelisted builder/role agents; a top-tier subagent the owner did not ask for gets a one-click `ask`; new sessions must set their model. Reminds the caller to pass MAP.md to subagents. |
-| `owner_intent.py` | When the owner's own message names a model, that model passes for that turn. The owner's word beats the guard. |
+| `spawn_model_guard.py` | Every subagent and new session names its model, chosen for the task (a call without one is denied); a top-tier subagent always gets a one-click `ask`. No model is tied to a role. Reminds the caller to pass MAP.md to subagents. |
 | `read_size_guard.py` | Append-only logs over 40 KB are never read whole (hard deny, 400-line cap); other big text files get a one-time speed bump. |
 | `bash_log_guard.py` | The same log rule for `cat`, `Get-Content`, `python` and friends in the shell. |
 | `instruction_bash_guard.py` | A shell command that writes to CLAUDE.md, CLAUDE.local.md, `.claude/rules/` or a profile asks first. |
@@ -71,7 +70,7 @@ So: cut the calls (searching, wrong-tier subagents) and cut the context that rid
 | `mine_streaks.py` | From transcripts: the owner's words before each search streak, and the file finally read. Seeds a MAP. |
 | `catalog.py` | Builds `CATALOG.md` for an asset folder (path, status from path, size, prompt/round from run logs). |
 | `tools/measure/*` | Usage by model, project, session; start-up cost; instruction chain size; subagent launches by type and model. |
-| `agents/*` | `builder` (Opus), `executor` (Sonnet), `reviewer` (Sonnet, read-only), `mechanic` (Haiku). |
+| `agents/*` | `builder`, `executor`, `reviewer` (read-only), `mechanic`. No fixed model: the caller names one per task. |
 | `skills/translate-last` | `/translate-last [language]`: translates the previous reply without re-summarising it. |
 
 ## Install
@@ -104,42 +103,36 @@ Keep the clone where it is; moving it means updating the paths in settings.json.
 4. **Configure** in your private file `~/.claude/token-sherpa.json` (outside the repo, so names and paths
    never enter it; another path via `TOKEN_SHERPA_CONFIG`). Keys are the names below without the
    `TOKEN_SHERPA_` prefix; a list may be a JSON array. An environment variable of the full name wins over the
-   file. Example: `{"OWNER": "Dana", "OPUS_OK": ["my-role"], "SKIP_DIRS": ["moodboards"]}`
+   file. Example: `{"OWNER": "Dana", "SKIP_DIRS": ["moodboards"]}`
 
    | Variable | Default | Meaning |
    |---|---|---|
    | `TOKEN_SHERPA_OWNER` | `the owner` | how hook messages refer to you |
-   | `TOKEN_SHERPA_TOP_MODEL` | `fable` | the top tier, asked before a subagent uses it. `fable` is the top tier in the author's setup; if your top tier is Opus, set `opus` here |
-   | `TOKEN_SHERPA_BUILD_MODEL` | `opus` | the build tier, whitelisted agents only (set to `sonnet` if Opus is your top tier) |
-   | `TOKEN_SHERPA_READ_MODEL` / `_MECH_MODEL` | `sonnet` / `haiku` | named in the guidance text |
-   | `TOKEN_SHERPA_OPUS_OK` | (empty) | extra agent types allowed on the build tier; `=a,b` replaces the defaults |
-   | `TOKEN_SHERPA_MODEL_ALIASES` | (empty) | other ways you write a model name, e.g. in another script: `fable:<alias>,opus:<alias>` |
+   | `TOKEN_SHERPA_TOP_MODEL` | `fable` | the top model, asked before a subagent or new session uses it. `fable` in the author's setup; set yours |
    | `TOKEN_SHERPA_STATE` | `~/.claude/hooks/state` | per-session hook state |
    | `TOKEN_SHERPA_MAP_IGNORE` | (empty) | extra folder-name substrings `map_register` ignores |
    | `TOKEN_SHERPA_SKIP_DIRS` | (empty) | extra folder names `check_map` and `catalog.py` never walk into |
    | `TOKEN_SHERPA_READ_SKIP` | (empty) | basenames `read_size_guard` leaves to another guard |
    | `TOKEN_SHERPA_READ_SKIP_PLUGIN` | (empty) | with it, `READ_SKIP` applies only in projects that enable this plugin |
    | `TOKEN_SHERPA_PRICES_JSON` | (placeholders) | path to a prices file for `weekly.py` cost columns |
-   | `CLAUDE_CODE_SUBAGENT_MODEL` | `sonnet` | (settings.json `env`) what a subagent runs on when nobody sets a model |
 
 5. **Write the habit** in your global `~/.claude/CLAUDE.md`. Hooks enforce; CLAUDE.md states the habit. A
    starting point:
 
    ```markdown
-   Execution runs in subagents with an explicit model: Opus for code and builds (subagent_type builder);
-   Sonnet for audits, reviews, inventories, research and any read-only task, whatever its length; Haiku for
-   mechanical file work. At most three at a time; hand each only the files its task needs.
+   Choose the model and the thinking level for each task by its complexity, the capability it needs, the
+   quality it must reach, and efficiency. A default is a starting point; the choice is still made for the task.
+   The model picked for a session serves that session; each sub-task gets its own choice. Work that reads many
+   files or runs long goes to a subagent whose model is set explicitly in the call. At most three at a time;
+   hand each only the files its task needs.
 
    Finding things: each project has MAP.md at its root. Look there before searching. Pass MAP.md's path and
    the rows that matter to any subagent that has to find something. A location miss is the one case where
    asking is the default (after two searches); then add the row.
    ```
 
-**Adding role or persona agents.** If you have agents that genuinely build or create (a developer, a
-designer, a named copywriter persona, a plugin's developer agent), add their `subagent_type` to
-`TOKEN_SHERPA_OPUS_OK` (namespaced plugin agents as `plugin:agent`). Define read-only roles (auditor,
-analyst) with `model: sonnet` in their frontmatter and leave them off the list: the guard then denies a caller
-that tries to override them to Opus.
+**Role or persona agents.** Define them without a fixed model: the caller names the model per task, and the
+guard denies a call that names none. A model in an agent's frontmatter would only ever be overridden.
 
 **A `/<lang>` shortcut.** Copy `skills/translate-last` to `skills/<lang>` (for example `skills/de`), set
 `name: de`, and replace `$ARGUMENTS` with the language. Typing `/de` then translates the last reply. It is
@@ -209,15 +202,15 @@ them as targets, not results. [docs/MEASURE.md](docs/MEASURE.md).
 
 ## The plan -> build -> judge loop
 
-The top tier plans and judges; the build tier builds; the read tier pre-audits. What keeps the quality:
+The planner plans and judges, builders build, a cheaper pass pre-audits; each on a model chosen for its task. What keeps the quality:
 
-- a **gold reference slice**: the top tier builds the first section itself, because builders imitate an
+- a **gold reference slice**: the planner builds the first section itself, because builders imitate an
   example better than they follow a spec;
 - **`DEVIATIONS.md`**: every micro-decision the builder improvised, so the judge reads decisions instead of
   code;
 - builders stop only on **blocking** gaps;
 - judging in a **fresh session on a 12-18K-token evidence pack** (split acceptance list, deterministic checks,
-  a Sonnet pre-audit of the machine-checkable items only, 4-6 cropped screenshots, a computed-style extract,
+  a pre-audit of the machine-checkable items only, 4-6 cropped screenshots, a computed-style extract,
   the deviations, flagged code hunks only), **per milestone**, not per task.
 
 Details and a six-line acceptance list: [docs/LOOP.md](docs/LOOP.md).
@@ -246,6 +239,9 @@ Details and a six-line acceptance list: [docs/LOOP.md](docs/LOOP.md).
 
 - **Fail-open hooks.** Any error lets the call through. That is deliberate, and it means a guard can be
   silently inactive; run the tests after every change.
+- **It forces the choice, not its fit.** `spawn_model_guard` makes every subagent call name a model and asks
+  before the top one; it cannot judge whether the model fits the task. (Until 2026-12-08 it also enforced a
+  role-to-model table; that was removed, see [docs/GUARDS.md](docs/GUARDS.md).)
 - **Heuristics.** Search detection, shell parsing and the "can write" check in `instruction_bash_guard` are
   pattern-based. They will miss some shapes (an unusual way to dump a log) and occasionally bump a
   legitimate one. The model-name match is a substring check (`opus` matches `claude-opus-...`).
@@ -262,11 +258,10 @@ Details and a six-line acceptance list: [docs/LOOP.md](docs/LOOP.md).
 
 | File | Purpose |
 |---|---|
-| `hooks/sherpa_config.py` | Owner name, model tiers, build-tier whitelist, state folder; all overridable by env |
+| `hooks/sherpa_config.py` | Owner name, top model, state folder, guards' lists; all overridable by env or the private file |
 | `hooks/routing_lib.py` | MAP resolution and parsing, protected-log names, search detection, shell splitting |
 | `hooks/bump_state.py` | "first time this session" keys for the speed bumps |
 | `hooks/spawn_model_guard.py` | PreToolUse Agent/Task/start_session: tier routing and MAP reminder |
-| `hooks/owner_intent.py` | UserPromptSubmit: the owner named a model this turn |
 | `hooks/read_size_guard.py` | PreToolUse Read: log hard cap, big-file speed bump |
 | `hooks/bash_log_guard.py` | PreToolUse Bash/PowerShell: narrow reads of big logs only |
 | `hooks/instruction_bash_guard.py` | PreToolUse Bash/PowerShell: ask before shell writes to instruction files |

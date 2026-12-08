@@ -23,10 +23,9 @@ HOOKS = os.path.join(REPO, "hooks")
 TOOLS = os.path.join(REPO, "tools", "routing")
 STATE = tempfile.mkdtemp(prefix="sherpa-state-")
 CONFIG = os.path.join(STATE, "token-sherpa.json")   # never the user's own ~/.claude/token-sherpa.json
-ENV = {**os.environ, "TOKEN_SHERPA_STATE": STATE, "TOKEN_SHERPA_OPUS_OK": "my-role", "PYTHONUTF8": "1",
+ENV = {**os.environ, "TOKEN_SHERPA_STATE": STATE, "PYTHONUTF8": "1",
        "TOKEN_SHERPA_CONFIG": CONFIG}
 for _k in [k for k in ENV if k.startswith("TOKEN_SHERPA_") and k not in ("TOKEN_SHERPA_STATE",
-                                                                           "TOKEN_SHERPA_OPUS_OK",
                                                                            "TOKEN_SHERPA_CONFIG")]:
     ENV.pop(_k, None)
 RUN = uuid.uuid4().hex[:8]
@@ -89,53 +88,52 @@ def main() -> None:
         A = lambda ti, **kw: hook("spawn_model_guard.py", {**base, "session_id": kw.get("session", s),
                                                            "hook_event_name": "PreToolUse", "tool_name": "Agent",
                                                            "tool_input": ti, **kw.get("extra", {})})
-        o = A({"subagent_type": "builder", "model": "opus", "prompt": "build src/app.ts", "description": "b"})
-        check("opus whitelist builder passes", decision(o) is None, o)
-        o = A({"subagent_type": "my-role", "model": "opus", "prompt": "fix x.py"})
-        check("opus whitelist extended via TOKEN_SHERPA_OPUS_OK passes", decision(o) is None, o)
-        o = A({"subagent_type": "plugin:developer", "model": "opus", "prompt": "fix x.py"})
-        check("opus namespaced agent not whitelisted denied", decision(o) == "deny", o)
-        o = A({"subagent_type": "general-purpose", "model": "opus", "prompt": "build the page in src/x.ts"})
-        check("opus general-purpose denied", decision(o) == "deny" and "builder" in o["hookSpecificOutput"]["permissionDecisionReason"], o)
-        o = A({"subagent_type": "Explore", "model": "opus", "prompt": "find it"})
-        check("opus Explore denied", decision(o) == "deny", o)
-        so = sid("owner-opus")
-        write(os.path.join(STATE, f"opus-ok-{so}"), str(int(time.time())))
-        o = A({"subagent_type": "general-purpose", "model": "opus", "prompt": "read a/b.md"}, session=so)
-        check("owner asked opus passes", decision(o) is None, o)
+        # C-1: every subagent call names its model
+        o = A({"subagent_type": "builder", "prompt": "build src/app.ts", "description": "b"})
+        check("no model -> deny, says choose by the task", decision(o) == "deny" and "complexity"
+              in o["hookSpecificOutput"]["permissionDecisionReason"], o)
+        o = A({"subagent_type": "Explore", "model": "", "prompt": "find it"})
+        check("empty model -> deny", decision(o) == "deny", o)
+        # C-2: no model is tied to a role
+        for kind in ("builder", "general-purpose", "Explore", "plugin:developer", "reviewer"):
+            o = A({"subagent_type": kind, "model": "opus", "prompt": "work on src/x.ts"})
+            check(f"opus on {kind} passes (no role whitelist)", decision(o) is None, o)
+        o = A({"subagent_type": "builder", "model": "haiku", "prompt": "build src/x.ts"})
+        check("haiku on builder passes", decision(o) is None, o)
         o = A({"subagent_type": "general-purpose", "model": "fable", "prompt": "judge a/b.md"})
-        check("fable not asked -> ask", decision(o) == "ask", o)
+        check("fable -> ask", decision(o) == "ask", o)
+        o = A({"subagent_type": "builder", "model": "claude-fable-5-2", "prompt": "judge a/b.md"})
+        check("fable full id -> ask", decision(o) == "ask", o)
+        # C-3: the owner naming a model for the session opens nothing for sub-tasks
         sf = sid("owner-fable")
-        write(os.path.join(STATE, f"fable-ok-{sf}"), str(int(time.time())))
+        write(os.path.join(STATE, f"fable-ok-{sf}"), str(int(time.time())))   # an old intent file
         o = A({"subagent_type": "general-purpose", "model": "fable", "prompt": "judge a/b.md"}, session=sf)
-        check("owner asked fable passes", decision(o) is None, o)
-        o = A({"subagent_type": "Explore", "prompt": "find the logo files in docs/"})
+        check("old fable-ok state file does not open fable", decision(o) == "ask", o)
+        check("owner_intent.py is gone", not os.path.exists(os.path.join(HOOKS, "owner_intent.py")))
+        o = A({"subagent_type": "Explore", "model": "sonnet", "prompt": "find the logo files in docs/"})
         check("MAP reminder fires for Explore", "./MAP.md" in context(o) and decision(o) is None, o)
         o = hook("spawn_model_guard.py", {**base, "cwd": sub, "session_id": s, "tool_name": "Agent",
-                                          "tool_input": {"subagent_type": "general-purpose", "prompt": "מצא את הלוגו"}})
+                                          "tool_input": {"subagent_type": "general-purpose", "model": "sonnet", "prompt": "מצא את הלוגו"}})
         check("MAP reminder fires from subfolder, Hebrew prompt, no path", "../MAP.md" in context(o), o)
-        o = A({"subagent_type": "general-purpose", "prompt": "summarise docs/x.md"})
+        o = A({"subagent_type": "general-purpose", "model": "sonnet", "prompt": "summarise docs/x.md"})
         check("MAP reminder silent when prompt has a path", o is None, o)
-        o = A({"subagent_type": "Explore", "prompt": "use MAP.md then find logos"})
+        o = A({"subagent_type": "Explore", "model": "sonnet", "prompt": "use MAP.md then find logos"})
         check("MAP reminder silent when prompt names MAP.md", o is None, o)
-        o = A({"subagent_type": "Explore", "prompt": "find logos"}, extra={"agent_id": "a1", "agent_type": "x"})
+        o = A({"subagent_type": "Explore", "model": "sonnet", "prompt": "find logos"}, extra={"agent_id": "a1", "agent_type": "x"})
         check("MAP reminder silent inside a subagent", o is None, o)
         o = hook("spawn_model_guard.py", {**base, "cwd": tmp, "session_id": s, "tool_name": "Agent",
-                                          "tool_input": {"subagent_type": "Explore", "prompt": "find logos"}})
+                                          "tool_input": {"subagent_type": "Explore", "model": "sonnet", "prompt": "find logos"}})
         check("MAP reminder silent without MAP.md", o is None, o)
         o = hook("spawn_model_guard.py", {**base, "session_id": s, "tool_name": "mcp__ccd_session__start_session",
                                           "tool_input": {"prompt": "do x"}})
         check("start_session without model denied", decision(o) == "deny", o)
 
-        # ---------- owner_intent ----------
-        si = sid("intent")
-        hook("owner_intent.py", {**base, "session_id": si, "hook_event_name": "UserPromptSubmit",
-                                 "prompt": "run a Fable subagent to judge this"})
-        o = A({"subagent_type": "general-purpose", "model": "fable", "prompt": "judge a/b.md"}, session=si)
-        check("owner_intent: owner named fable -> passes", decision(o) is None, o)
-        hook("owner_intent.py", {**base, "session_id": si, "hook_event_name": "UserPromptSubmit", "prompt": "thanks"})
-        o = A({"subagent_type": "general-purpose", "model": "fable", "prompt": "judge a/b.md"}, session=si)
-        check("owner_intent: next prompt without the name clears it", decision(o) == "ask", o)
+        o = hook("spawn_model_guard.py", {**base, "session_id": s, "tool_name": "mcp__ccd_session__start_session",
+                                          "tool_input": {"prompt": "do x", "model": "fable"}})
+        check("start_session on fable -> ask", decision(o) == "ask", o)
+        o = hook("spawn_model_guard.py", {**base, "session_id": s, "tool_name": "mcp__ccd_session__start_session",
+                                          "tool_input": {"prompt": "do x", "model": "sonnet"}})
+        check("start_session with a model passes", o is None, o)
 
         # ---------- instruction_bash_guard ----------
         I = lambda cmd: decision(hook("instruction_bash_guard.py", {**base, "session_id": s, "tool_name": "Bash",

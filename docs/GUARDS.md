@@ -5,8 +5,7 @@ open**: any parse error, missing file or unexpected payload exits 0 with no outp
 through. Per-session state lives in `~/.claude/hooks/state/` (override with `TOKEN_SHERPA_STATE`); bump keys
 older than three days are cleaned up automatically.
 
-Names used below come from `hooks/sherpa_config.py`: TOP = top tier (`fable` by default), BUILD = build tier
-(`opus`), READ = read tier (`sonnet`), MECH = mechanical tier (`haiku`).
+Names used below come from `hooks/sherpa_config.py`: TOP = the top model (`fable` by default).
 
 ## Principles
 
@@ -22,43 +21,34 @@ Names used below come from `hooks/sherpa_config.py`: TOP = top tier (`fable` by 
    [MEASURE.md](MEASURE.md)).
 
 The author learned principle 1 the hard way: a guard that blocked the owner's own explicit request (a
-top-tier QA subagent asked for by name) cost more than it saved, because the workarounds were a fresh
-session that reloads everything or switching the whole long session to the top tier. `owner_intent.py`
-exists because of that.
+top-tier QA subagent asked for by name) cost more than it saved. The top tier therefore asks with a button and
+never denies.
 
 ## spawn_model_guard.py
 
 Event: PreToolUse, matcher `Agent|Task|mcp__ccd_session__start_session`.
 
+The rule it serves: the model is chosen per task, by the task's complexity, the capability it needs, the
+quality it must reach and efficiency. No model is tied to a role, and the model the owner picks for a session
+serves that session only. A mechanism can force the choice to be made; it cannot judge whether it fits.
+
 | Call | Decision |
 |---|---|
-| Agent with `model` containing TOP, owner named TOP this turn | allow |
-| Agent with `model` containing TOP, not asked | `ask` with the default routing in the reason |
-| Agent with `model` containing BUILD, `subagent_type` in the whitelist | allow |
-| Agent with `model` containing BUILD, owner named BUILD this turn | allow |
-| Agent with `model` containing BUILD, any other type | `deny`: omit model (READ) for reading; `mechanic` for mechanical; `builder` for code |
-| Agent without `model` | allow (the agent definition or `CLAUDE_CODE_SUBAGENT_MODEL` decides) |
+| Agent without `model` | `deny`: name the model in the call, chosen for this task (an agent file's default is a starting point, not the choice) |
+| Agent with `model` containing TOP | `ask`, always: the session's own model, or the owner naming a model for the session, opens nothing for sub-tasks |
+| Agent with any other explicit `model` | allow |
 | Allowed Agent from the main session, a MAP.md resolves from cwd, prompt does not mention MAP.md, and type is Explore or the prompt names no path | allow + one line of `additionalContext`: pass MAP.md's path and rows |
 | start_session (desktop app) with fresh context and no `model` | `deny`: set the model explicitly |
-| start_session naming TOP, not asked | `ask` |
+| start_session naming TOP | `ask` |
 | start_session fork, cloud, offer or proposal start | allow |
 
-The whitelist is `sherpa_config.DEFAULT_OPUS_OK` (`builder`, `opus-builder`, `copywriter`) plus
-`TOKEN_SHERPA_OPUS_OK`. To add role or persona agents that genuinely build or create (a developer agent, a
-designer, a named writing persona), add their `subagent_type` there. Namespaced plugin agents are written as
-`plugin:agent`. Prefix the variable with `=` to replace the defaults instead of extending them.
-
-Why: in the author's week, 742 subagent launches passed an explicit `model=opus`; 50-80% of launches per
-environment ran on Opus or inherited the parent's model, a large share read-only by their own brief. Role
-agents defined on Sonnet were overridden up to Opus 84 times by the caller passing `model=opus`. The written
-rule existed in some places and was enforced nowhere.
-
-## owner_intent.py
-
-Event: UserPromptSubmit. When the owner's typed prompt names TOP or BUILD (or an alias from
-`TOKEN_SHERPA_MODEL_ALIASES`, e.g. the name written in another script), it records that per session; the next
-prompt that does not name it clears it. A record expires after an hour regardless. Only the owner's typed
-prompt reaches this hook, so text inside files or tool output cannot unlock a model. Silent.
+History: in the author's week, 742 subagent launches passed an explicit `model=opus`; 50-80% of launches per
+environment ran on Opus or inherited the parent's model, a large share read-only by their own brief. The first
+version answered that with a fixed role table (a whitelist of agent types allowed the build tier, and a
+UserPromptSubmit hook, `owner_intent.py`, that let a model the owner named in the session pass for its
+sub-tasks). Both were removed on 2026-12-08: a role table decides the model before the task is read, and the
+owner's choice of a session model is not a choice for every sub-task. What remains is the forced, explicit
+choice per call, and the ask before the top tier.
 
 ## read_size_guard.py
 
