@@ -143,14 +143,14 @@ def main() -> None:
             side = {"type": "assistant", "isSidechain": True, "message": {"id": "s", "usage": {
                 "input_tokens": 5, "cache_read_input_tokens": 1000}}}
             return write(os.path.join(tmp, f"{name}.jsonl"), json.dumps(line) + chr(10) + json.dumps(side) + chr(10))
-        low, mid, high = tx("low", 150_000), tx("mid", 210_000), tx("high", 300_000)
+        low, mid, high = tx("low", 250_000), tx("mid", 340_000), tx("high", 370_000)
         P = lambda path, **kw: hook("context_limit.py", {**base, "session_id": kw.get("session", s),
                                                          "transcript_path": path,
                                                          "hook_event_name": kw.get("event", "UserPromptSubmit"),
                                                          "prompt": "next task", **kw.get("extra", {})})
         check("context below soft: silent", P(low) is None)
         o = P(mid)
-        check("context past soft: no-new-task notice", "Take no new task" in context(o) and "210K" in context(o), o)
+        check("context past soft: no-new-task notice", "Take no new task" in context(o) and "340K" in context(o), o)
         o = P(high)
         check("context past hard: hard notice", "hard limit" in context(o) and "refused" in context(o), o)
         check("context: subagent payload ignored", P(high, extra={"agent_id": "a1"}) is None)
