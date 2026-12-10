@@ -16,7 +16,7 @@ Names used below come from `hooks/sherpa_config.py`: TOP = the top model (`fable
    a new turn that re-reads the whole context. A hard `deny` also costs a turn (the model reads the reason
    and replies), so it must carry the exact recipe for the right call.
 3. **Hard deny only for what is irreversible or always wrong.** Reading a 1 MB append-only log whole is
-   always wrong; a big state file is sometimes right, so it gets a one-time bump.
+   always wrong; a big state file is sometimes right, so it passes.
 4. **Measure before you guard.** Every guard here answers a number from the transcripts (see
    [MEASURE.md](MEASURE.md)).
 
@@ -59,14 +59,11 @@ Event: PreToolUse, matcher `Read`.
 | any, up to 40,000 bytes | any | allow |
 | append-only log over 40 KB (`DECISIONS.md`, `DECISIONS-INDEX.md`, `CHANGELOG.md`, `LEDGER.md`, `ROADMAP-ARCHIVE.md`, `*-LOG.md`, `*.log`, `*.jsonl`) | no `limit`, or `limit` > 400 | `deny` every time, subagents too, with the grep -n / offset recipe |
 | same | `limit` <= 400 (with or without offset) | allow |
-| other text file over 40 KB (`.md .txt .jsonl .log .csv .tsv .ndjson`) | no offset and no limit, first time this session | `deny` once with the recipe |
-| same | sent again | allow |
-| same | with offset or limit | allow |
-| non-text file | any | allow |
+| any other file | any | allow |
 | basename listed in `TOKEN_SHERPA_READ_SKIP` | any | allow (another guard owns it) |
 
-Economics: the bump costs one extra call at cache-read price (about 15K input-equivalent on a 150K context).
-A 31K-token file read whole rides every later call of the session.
+Until 2026-12-10 other big text files were turned back once per session. That mostly cost an extra call before
+the same Read, so only the log rule remains.
 
 ## bash_log_guard.py
 
@@ -107,10 +104,10 @@ reset.
 
 | Situation | Decision |
 |---|---|
-| searches 1-2 in a row | silent |
-| 3-5 in a row with nothing read | allow + `additionalContext`: check MAP.md or ask the owner |
-| 6 and over | `deny` with the same text |
+| searches 1-5 in a row | silent |
+| 6 and over with nothing read | `additionalContext` only: check MAP.md or ask the owner; no `permissionDecision` |
 | any Read/Edit/Write, or any owner prompt | count back to 0 |
+| a shell command that reads a named file (`cat`, `head`, `sed -n`, `grep` on a file), also after `cd <dir> &&` | count back to 0 |
 | calls from subagents (`agent_id` in the payload) | not counted, never reset |
 
 Counted: Glob and Grep, and shell commands whose pipeline head is `find`, `ls`, `dir`, `tree`, `rg`, `grep`,

@@ -95,7 +95,7 @@ These are the targets the author set; the "after" numbers are not in yet at the 
 |---|---|
 | Search calls per main session (median and p90) | -40% |
 | Sessions with a streak of 4+ searches without a read | -70% |
-| `search_streak` hard denies | in under 5% of sessions; zero inside code trees or single-file ID greps |
+| `search_streak` reminders (6+ in a row) | in under 5% of sessions; zero inside code trees or single-file ID greps |
 | Start-up cost of a migrated project | at most +1.5K tokens (offset by removing the old section) |
 | Smoke tests | broken path reported; 8 KB cap reported; stale catalog reported; Explore reminder fires; `MAP.local.md` ignored by git |
 

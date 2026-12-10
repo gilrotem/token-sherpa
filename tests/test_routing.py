@@ -162,7 +162,7 @@ def main() -> None:
         check("log hard deny applies to subagents", decision(R({"file_path": jl}, agent_id="a1")) == "deny")
         check("small log passes", R({"file_path": small_log}) is None)
         b1, b2 = R({"file_path": big}), R({"file_path": big})
-        check("other big file: speed bump once then pass", decision(b1) == "deny" and b2 is None, (b1, b2))
+        check("other big file: whole read passes silently", b1 is None and b2 is None, (b1, b2))
         os.makedirs(STATE, exist_ok=True)
         write(CONFIG, json.dumps({"OWNER": "Dana", "READ_SKIP": ["decisions.md"], "READ_SKIP_PLUGIN": "kp"}))
         check("config file: READ_SKIP_PLUGIN set, plugin off -> log still denied",
@@ -227,13 +227,12 @@ def main() -> None:
         S = lambda tool, ti, event="PreToolUse", **kw: hook("search_streak.py", {**base, "session_id": st,
                                                              "hook_event_name": event, "tool_name": tool,
                                                              "tool_input": ti, **kw})
+        nudged = lambda o, n: f"{n} searches in a row" in context(o) and decision(o) is None
         outs = [S("Grep", {"pattern": "logo"}) for _ in range(2)]
-        check("streak silent at 1-2", outs == [None, None], outs)
-        o3 = S("Glob", {"pattern": "**/*.png"})
-        check("streak warns at 3", "3 searches in a row" in context(o3) and decision(o3) is None, o3)
-        S("Bash", {"command": "find . -name '*.md' | head; ls brand"})
-        o5 = S("PowerShell", {"command": "Get-ChildItem -Recurse"})
-        check("streak still warns at 5 (PowerShell)", "5 searches" in context(o5) and decision(o5) is None, o5)
+        outs.append(S("Glob", {"pattern": "**/*.png"}))
+        outs.append(S("Bash", {"command": "find . -name '*.md' | head; ls brand"}))
+        outs.append(S("PowerShell", {"command": "Get-ChildItem -Recurse"}))
+        check("streak silent at 1-5", outs == [None] * 5, outs)
         check("subagent search exempt", S("Grep", {"pattern": "x"}, agent_id="a1") is None)
         check("ssh command exempt", S("Bash", {"command": "ssh host 'grep -r x /var/www'"}) is None)
         check("non-search Bash exempt", S("Bash", {"command": "git status"}) is None)
@@ -241,9 +240,10 @@ def main() -> None:
         check("single-file Grep exempt", S("Grep", {"pattern": "D-001", "path": log}) is None)
         check("code-tree Grep exempt", S("Grep", {"pattern": "x", "path": os.path.join(proj, "src")}) is None)
         o6 = S("Grep", {"pattern": "z"})
-        check("streak denies at 6", decision(o6) == "deny" and "6 searches" in o6["hookSpecificOutput"]["permissionDecisionReason"], o6)
+        check("streak adds context at 6, no decision", nudged(o6, 6), o6)
         S("Read", {"file_path": log}, event="PostToolUse", agent_id="a1")
-        check("subagent Read does not reset", decision(S("Grep", {"pattern": "z"})) == "deny")
+        o7 = S("Grep", {"pattern": "z"})
+        check("subagent Read does not reset; 7 is context only", nudged(o7, 7), o7)
         S("Read", {"file_path": log}, event="PostToolUse")
         check("reset on Read", S("Grep", {"pattern": "a"}) is None)
         S("Grep", {"pattern": "b"})
@@ -253,12 +253,27 @@ def main() -> None:
         S("Grep", {"pattern": "e"})
         check("shell read in the same command is a read, not a search",
               S("Bash", {"command": f"ls brand; cat \"{log}\" | head -5"}) is None)
-        S("Grep", {"pattern": "f"})
-        S("Grep", {"pattern": "g"})
-        oh = S("Grep", {"pattern": "h"})
-        check("streak counts from zero after a shell read", "3 searches" in context(oh), oh)
+        outs = [S("Grep", {"pattern": "f"}) for _ in range(6)]
+        check("streak counts from zero after a shell read", outs[:5] == [None] * 5 and nudged(outs[5], 6), outs)
         check("bash grep -n on a named file is a read and resets",
               S("Bash", {"command": f"grep -n D-001 \"{log}\""}) is None and S("Grep", {"pattern": "i"}) is None)
+
+        def after_five(cmd: str, tool: str = "Bash"):
+            """Five searches, then cmd, then one more search: its output tells whether cmd reset the count."""
+            S("Grep", {"pattern": "r"}, event="UserPromptSubmit")
+            for _ in range(5):
+                S("Grep", {"pattern": "r"})
+            S(tool, {"command": cmd})
+            return S("Grep", {"pattern": "s"})
+
+        # x.md lives only in docs/, so these resolve from the cd folder, not from the hook's cwd
+        for cmd in ["cd docs && cat x.md", "cd docs && head -n 5 x.md", "cd docs && sed -n '1,5p' x.md",
+                    "cd docs && grep -n x x.md", f"cd \"{sub}\" && cat x.md", "cd docs 2>/dev/null && cat x.md"]:
+            o = after_five(cmd)
+            check(f"cd then read resets: {cmd[:50]}", o is None, o)
+        for cmd, n in [("cd docs && cat missing.md", 6), ("cd docs && ls", 7), ("cat x.md", 6)]:
+            o = after_five(cmd)
+            check(f"no reset: {cmd}", nudged(o, n), o)
 
         # ---------- map_register ----------
         sm = sid("register")

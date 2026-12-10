@@ -273,12 +273,18 @@ def bash_is_search(cmd: str, cwd: str) -> bool:
 def bash_reads_file(cmd: str, cwd: str) -> bool:
     """True when a pipeline head of a shell command reads a named, existing file (cat/head/tail/sed/
     Get-Content/diff/jq, or grep on a named file). Such a command is a read, so it ends a search streak even
-    when another part of it searches."""
+    when another part of it searches. After `cd <dir>`, later file names are resolved from that folder."""
     if re.search(r"(ssh|wp)", cmd or ""):
         return False
     for pipe in split_segments(cmd):
         ws = words(pipe[0])
-        if first_word(ws) not in READ_CMDS:
+        fw = first_word(ws)
+        if fw == "cd" and len(pipe) == 1:         # a cd inside a pipe runs in a subshell and moves nothing
+            dirs = [w for w in ws[1:] if not w.startswith("-")]
+            if dirs:
+                cwd = resolve_arg(cwd, dirs[0])
+            continue
+        if fw not in READ_CMDS:
             continue
         for a in ws[1:]:
             if a.startswith("-") or any(ch in a for ch in "*?$`"):

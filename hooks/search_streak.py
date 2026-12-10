@@ -1,14 +1,14 @@
-"""Search-streak hook (routing map): a run of searches with nothing read gets a nudge, then a stop.
+"""Search-streak hook (routing map): a long run of searches with nothing read gets a nudge, never a stop.
 
 Events: PreToolUse on Glob|Grep|Bash|PowerShell counts a search; PostToolUse on Read|Edit|Write,
 UserPromptSubmit, and a shell command that reads a named file (routing_lib.bash_reads_file: cat, head, tail,
-sed, Get-Content, diff, jq, grep on a file), reset the count. A command that both reads and searches is a
-read. State per session_id in <state dir>/streak-<session>.json.
+sed, Get-Content, diff, jq, grep on a file, also after `cd <dir> &&`), reset the count. A command that both
+reads and searches is a read. State per session_id in <state dir>/streak-<session>.json.
 Counted (routing_lib.tool_is_search): Glob and Grep, except a path that is a single existing file or lies in
 a code tree (src/, app/, components/, lib/, wp-content/themes|plugins/, node_modules/); shell commands whose
 pipeline head is find, ls, dir, tree, rg, grep, Get-ChildItem, gci or Select-String (a grep on a named file
 and anything with ssh or wp excluded). One command counts once. Calls carrying agent_id (subagents) are
-exempt and never reset. Count 3-5: additionalContext; 6 and over: deny with the same text.
+exempt and never reset. Below 6: silent; 6 and over: additionalContext only, no permissionDecision.
 Fails open: any error allows the call.
 """
 import json
@@ -21,7 +21,7 @@ import sherpa_config as cfg  # noqa: E402
 from routing_lib import bash_reads_file, tool_is_search  # noqa: E402
 
 STATE = cfg.STATE_DIR
-WARN, STOP = 3, 6
+NUDGE_AT = 6
 
 
 def state_path(session: str) -> str:
@@ -65,16 +65,11 @@ def main() -> None:
         return
     n = load(p) + 1
     save(p, n)
-    if n < WARN:
+    if n < NUDGE_AT:
         return
     text = (f"{n} searches in a row without reading anything. Check MAP.md if this project has one, "
             f"or ask {cfg.OWNER} where it lives.")
-    out = {"hookEventName": "PreToolUse"}
-    if n >= STOP:
-        out.update(permissionDecision="deny", permissionDecisionReason=text)
-    else:
-        out["additionalContext"] = text
-    print(json.dumps({"hookSpecificOutput": out}))
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": text}}))
 
 
 if __name__ == "__main__":

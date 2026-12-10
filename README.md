@@ -60,10 +60,10 @@ So: cut the calls (searching, wrong-tier subagents) and cut the context that rid
 | Piece | What it does |
 |---|---|
 | `spawn_model_guard.py` | Every subagent and new session names its model, chosen for the task (a call without one is denied); a top-tier subagent always gets a one-click `ask`. No model is tied to a role. Reminds the caller to pass MAP.md to subagents. |
-| `read_size_guard.py` | Append-only logs over 40 KB are never read whole (hard deny, 400-line cap); other big text files get a one-time speed bump. |
+| `read_size_guard.py` | Append-only logs over 40 KB are never read whole (hard deny, 400-line cap). Other files pass, whatever their size. |
 | `bash_log_guard.py` | The same log rule for `cat`, `Get-Content`, `python` and friends in the shell. |
 | `instruction_bash_guard.py` | A shell command that writes to CLAUDE.md, CLAUDE.local.md, `.claude/rules/` or a profile asks first. |
-| `search_streak.py` | 3 searches in a row with nothing read: a reminder to check MAP.md. 6: a stop. Main session only. |
+| `search_streak.py` | From the 6th search in a row with nothing read: a reminder to check MAP.md, never a stop. A shell read (also after `cd <dir> &&`) resets the count. Main session only. |
 | `check_map.py` | At session start, reports broken MAP paths, an oversized map, stale catalogs. Silent when clean. |
 | `map_register.py` | A file written in a folder no MAP row covers: one reminder per folder per session. |
 | `routing_lib.py`, `bump_state.py`, `sherpa_config.py` | Shared helpers and the one config file. |
@@ -260,12 +260,12 @@ Details and a six-line acceptance list: [docs/LOOP.md](docs/LOOP.md).
 |---|---|
 | `hooks/sherpa_config.py` | Owner name, top model, state folder, guards' lists; all overridable by env or the private file |
 | `hooks/routing_lib.py` | MAP resolution and parsing, protected-log names, search detection, shell splitting |
-| `hooks/bump_state.py` | "first time this session" keys for the speed bumps |
+| `hooks/bump_state.py` | "first time this session" keys (`map_register`) |
 | `hooks/spawn_model_guard.py` | PreToolUse Agent/Task/start_session: tier routing and MAP reminder |
-| `hooks/read_size_guard.py` | PreToolUse Read: log hard cap, big-file speed bump |
+| `hooks/read_size_guard.py` | PreToolUse Read: log hard cap |
 | `hooks/bash_log_guard.py` | PreToolUse Bash/PowerShell: narrow reads of big logs only |
 | `hooks/instruction_bash_guard.py` | PreToolUse Bash/PowerShell: ask before shell writes to instruction files |
-| `hooks/search_streak.py` | Pre/PostToolUse + UserPromptSubmit: search-streak reminder and stop |
+| `hooks/search_streak.py` | Pre/PostToolUse + UserPromptSubmit: search-streak reminder |
 | `hooks/check_map.py` | SessionStart + CLI: broken paths, size cap, stale catalogs |
 | `hooks/map_register.py` | PostToolUse Write: unmapped-folder reminder |
 | `tools/routing/mine_streaks.py` | Search streaks from transcripts; stale MAP rows |
