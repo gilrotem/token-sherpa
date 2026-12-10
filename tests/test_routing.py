@@ -275,6 +275,19 @@ def main() -> None:
             o = after_five(cmd)
             check(f"no reset: {cmd}", nudged(o, n), o)
 
+        # ssh and wp are exempt only as a command word: the sixth search stays the sixth
+        for cmd in ["ssh host 'ls'", "wp post list", "ssh host 'ls'; cat docs/x.md", "cd docs && wp post list; cat x.md",
+                    "wp post list; ls", "cat docs/x.md | ssh host 'cat > x'"]:
+            o = after_five(cmd)
+            check(f"ssh/wp exempt, no count and no reset: {cmd}", nudged(o, 6), o)
+        write(os.path.join(proj, "wp-config.php"), "x")
+        write(os.path.join(proj, "wp-content", "themes", "a.php"), "x")
+        for cmd in ["cat wp-config.php", "grep -n x wp-content/themes/a.php", "cd wp-content/themes && cat a.php"]:
+            o = after_five(cmd)
+            check(f"wp in a file name is not the wp command, read resets: {cmd}", o is None, o)
+        o = after_five("ls wp-content")
+        check("wp in a folder name is not the wp command, search counts", nudged(o, 7), o)
+
         # ---------- map_register ----------
         sm = sid("register")
         M = lambda fp: hook("map_register.py", {**base, "session_id": sm, "hook_event_name": "PostToolUse",

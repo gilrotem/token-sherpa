@@ -66,9 +66,9 @@ Three items a machine can check, three a judge has to look at:
 
 ## The agents
 
-`agents/builder.md` and `agents/executor.md` both take one task with a target and a
-done-criterion, read the MAP rows the brief names, and report: files changed, the command and output that
-prove done, and what they did not do. `agents/reviewer.md` reviews a diff against its spec and
+`agents/executor.md` takes one task, building included, with a target and a
+done-criterion, reads the MAP rows the brief names, and reports: files changed, the command and output that
+prove done, and what it did not do. `agents/reviewer.md` reviews a diff against its spec and
 never fixes. `agents/mechanic.md` does file work that could be a shell script.
 
 None of them fixes a model: the caller names one per task.

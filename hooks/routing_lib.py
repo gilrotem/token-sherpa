@@ -252,9 +252,15 @@ def resolve_arg(cwd: str, arg: str) -> str:
     return os.path.normpath(a if os.path.isabs(a) else os.path.join(cwd or os.getcwd(), a))
 
 
+def runs_ssh_or_wp(cmd: str) -> bool:
+    """True when ssh or wp is the command word of any segment. Such a command works on a server or a WordPress
+    install, so it is neither a local search nor a local read. wp-config.php or a wp-content/ path is not it."""
+    return any(first_word(words(seg)) in ("ssh", "wp") for pipe in split_segments(cmd) for seg in pipe)
+
+
 def bash_is_search(cmd: str, cwd: str) -> bool:
     """True when a shell command is a local file search (counted once however many searches it holds)."""
-    if re.search(r"\b(ssh|wp)\b", cmd or ""):
+    if runs_ssh_or_wp(cmd):
         return False
     for pipe in split_segments(cmd):
         ws = words(pipe[0])                       # only the head of a pipeline searches files
@@ -274,7 +280,7 @@ def bash_reads_file(cmd: str, cwd: str) -> bool:
     """True when a pipeline head of a shell command reads a named, existing file (cat/head/tail/sed/
     Get-Content/diff/jq, or grep on a named file). Such a command is a read, so it ends a search streak even
     when another part of it searches. After `cd <dir>`, later file names are resolved from that folder."""
-    if re.search(r"(ssh|wp)", cmd or ""):
+    if runs_ssh_or_wp(cmd):
         return False
     for pipe in split_segments(cmd):
         ws = words(pipe[0])

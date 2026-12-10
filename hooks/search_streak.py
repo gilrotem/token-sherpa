@@ -7,8 +7,8 @@ reads and searches is a read. State per session_id in <state dir>/streak-<sessio
 Counted (routing_lib.tool_is_search): Glob and Grep, except a path that is a single existing file or lies in
 a code tree (src/, app/, components/, lib/, wp-content/themes|plugins/, node_modules/); shell commands whose
 pipeline head is find, ls, dir, tree, rg, grep, Get-ChildItem, gci or Select-String (a grep on a named file
-and anything with ssh or wp excluded). One command counts once. Calls carrying agent_id (subagents) are
-exempt and never reset. Below 6: silent; 6 and over: additionalContext only, no permissionDecision.
+excluded). A command that runs ssh or wp neither counts nor resets. One command counts once. Calls carrying
+agent_id (subagents) are exempt and never reset. Below 6: silent; 6 and over: additionalContext only, no permissionDecision.
 Fails open: any error allows the call.
 """
 import json

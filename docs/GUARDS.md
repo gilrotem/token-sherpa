@@ -114,7 +114,8 @@ Counted: Glob and Grep, and shell commands whose pipeline head is `find`, `ls`, 
 `Get-ChildItem`, `gci` or `Select-String`. One command counts once however many searches it holds. Not
 counted: a path that is a single existing file, a path inside a code tree (`src/`, `app/`, `components/`,
 `lib/`, `node_modules/`, `wp-content/themes|plugins/`), `grep` on a named file (the ID recipe), grep at the
-tail of a pipe (`git log | grep fix`), anything with `ssh` or `wp`.
+tail of a pipe (`git log | grep fix`). A command that runs `ssh` or `wp` (as the command word of any segment,
+so not `wp-config.php` or a `wp-content/` path) neither counts nor resets.
 
 ## check_map.py
 

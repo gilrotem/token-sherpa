@@ -13,7 +13,7 @@ token-sherpa/
   hooks/        8 guard and map hooks + shared lib + config     (run in place)
   tools/routing mine_streaks.py, catalog.py                     (run in place)
   tools/measure weekly, usage, sub, startup, startparts, chain, launches (run in place)
-  agents/       builder, executor, mechanic, reviewer           -> ~/.claude/agents/
+  agents/       executor, mechanic, reviewer                    -> ~/.claude/agents/
   skills/       translate-last                                  -> ~/.claude/skills/
   templates/    MAP.template.md
   examples/     settings.hooks.example.json
@@ -70,7 +70,7 @@ So: cut the calls (searching, wrong-tier subagents) and cut the context that rid
 | `mine_streaks.py` | From transcripts: the owner's words before each search streak, and the file finally read. Seeds a MAP. |
 | `catalog.py` | Builds `CATALOG.md` for an asset folder (path, status from path, size, prompt/round from run logs). |
 | `tools/measure/*` | Usage by model, project, session; start-up cost; instruction chain size; subagent launches by type and model. |
-| `agents/*` | `builder`, `executor`, `reviewer` (read-only), `mechanic`. No fixed model: the caller names one per task. |
+| `agents/*` | `executor`, `reviewer` (read-only), `mechanic`. No fixed model: the caller names one per task. |
 | `skills/translate-last` | `/translate-last [language]`: translates the previous reply without re-summarising it. |
 
 ## Install
@@ -178,7 +178,7 @@ Template: [templates/MAP.template.md](templates/MAP.template.md). In depth: [doc
 2. **Ask with a button.** `ask` (a permission dialog) costs no model call; a chat question costs a full
    turn. Use `ask` where judgement is the owner's.
 3. **Hard deny only for the irreversible or the always-wrong**, and every deny carries the recipe for the
-   right call (`grep -n` the ID, then `Read` with offset/limit; `subagent_type builder` for code).
+   right call (`grep -n` the ID, then `Read` with offset/limit; `subagent_type executor` for code).
 4. **A rule that is not enforced is a wish.** Must-hold rules go in hooks; CLAUDE.md keeps habits.
 5. **Fail open.** Any error in a hook lets the call through. A broken guard must never stop work.
 
@@ -277,8 +277,7 @@ Details and a six-line acceptance list: [docs/LOOP.md](docs/LOOP.md).
 | `tools/measure/chain.py` | CLAUDE.md chain + imports + rules, token estimate |
 | `tools/measure/launches.py` | Subagent launches by type x model; search share of tool calls |
 | `tools/measure/_groups.py` | `--group` helper for the measurement scripts |
-| `agents/builder.md` | Opus builder: one task, evidence, no widening |
-| `agents/executor.md` | Sonnet executor for defined non-design tasks |
+| `agents/executor.md` | One defined task, code included: evidence, no widening |
 | `agents/reviewer.md` | Sonnet read-only reviewer |
 | `agents/mechanic.md` | Haiku mechanical file work |
 | `skills/translate-last/SKILL.md` | `/translate-last [language]` |

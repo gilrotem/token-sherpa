@@ -1,5 +1,6 @@
-"""Shared state for the speed-bump hooks: a first call of a kind is turned back with a reason, the same
-call sent again in the same session passes. Keys live per session in the state dir (sherpa_config)."""
+"""Once-per-session keys, used by map_register so that its unmapped-folder reminder fires once per folder.
+Keys live per session in <state dir>/bumps-<session>.json (sherpa_config); recording a new key also removes
+files in the state dir older than three days."""
 import hashlib
 import json
 import os
