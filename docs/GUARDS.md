@@ -56,8 +56,8 @@ Event: PreToolUse, matcher `Read`.
 
 | File | Read | Decision |
 |---|---|---|
-| any, up to 40,000 bytes | any | allow |
-| append-only log over 40 KB (`DECISIONS.md`, `DECISIONS-INDEX.md`, `CHANGELOG.md`, `LEDGER.md`, `ROADMAP-ARCHIVE.md`, `*-LOG.md`, `*.log`, `*.jsonl`) | no `limit`, or `limit` > 400 | `deny` every time, subagents too, with the grep -n / offset recipe |
+| any, up to 200,000 bytes | any | allow |
+| append-only log over 200 KB (`DECISIONS.md`, `DECISIONS-INDEX.md`, `CHANGELOG.md`, `LEDGER.md`, `ROADMAP-ARCHIVE.md`, `*-LOG.md`, `*.log`, `*.jsonl`) | no `limit`, or `limit` > 400 | `deny` every time, subagents too, with the grep -n / offset recipe |
 | same | `limit` <= 400 (with or without offset) | allow |
 | any other file | any | allow |
 | basename listed in `TOKEN_SHERPA_READ_SKIP` | any | allow (another guard owns it) |

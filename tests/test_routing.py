@@ -145,8 +145,9 @@ def main() -> None:
         check("instruction guard: grep with 2>/dev/null passes", I("grep -n MAP CLAUDE.md 2>/dev/null") is None)
 
         # ---------- read_size_guard ----------
-        log = write(os.path.join(proj, "spec", "DECISIONS.md"), size=50_000)
-        jl = write(os.path.join(proj, "runs.jsonl"), size=50_000)
+        log = write(os.path.join(proj, "spec", "DECISIONS.md"), size=210_000)
+        jl = write(os.path.join(proj, "runs.jsonl"), size=210_000)
+        mid_log = write(os.path.join(proj, "project", "DECISIONS.md"), size=70_000)
         big = write(os.path.join(proj, "notes", "STATE.md"), size=50_000)
         small_log = write(os.path.join(proj, "CHANGELOG.md"), size=1_000)
         sr = sid("read")
@@ -161,6 +162,7 @@ def main() -> None:
         check("log offset without limit denied", decision(R({"file_path": jl, "offset": 50})) == "deny")
         check("log hard deny applies to subagents", decision(R({"file_path": jl}, agent_id="a1")) == "deny")
         check("small log passes", R({"file_path": small_log}) is None)
+        check("70 KB log: whole read passes", R({"file_path": mid_log}) is None)
         b1, b2 = R({"file_path": big}), R({"file_path": big})
         check("other big file: whole read passes silently", b1 is None and b2 is None, (b1, b2))
         os.makedirs(STATE, exist_ok=True)

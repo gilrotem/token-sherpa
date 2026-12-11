@@ -17,7 +17,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sherpa_config as cfg  # noqa: E402
 
-LIMIT = 40_000  # bytes, about 10K tokens of English
+LIMIT = 200_000  # bytes, about 50K tokens of English
 MAX_LINES = 400
 
 

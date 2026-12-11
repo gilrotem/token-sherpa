@@ -60,7 +60,7 @@ So: cut the calls (searching, wrong-tier subagents) and cut the context that rid
 | Piece | What it does |
 |---|---|
 | `spawn_model_guard.py` | Every subagent and new session names its model, chosen for the task (a call without one is denied); a top-tier subagent always gets a one-click `ask`. No model is tied to a role. Reminds the caller to pass MAP.md to subagents. |
-| `read_size_guard.py` | Append-only logs over 40 KB are never read whole (hard deny, 400-line cap). Other files pass, whatever their size. |
+| `read_size_guard.py` | Append-only logs over 200 KB are never read whole (hard deny, 400-line cap). Other files pass, whatever their size. |
 | `bash_log_guard.py` | The same log rule for `cat`, `Get-Content`, `python` and friends in the shell. |
 | `instruction_bash_guard.py` | A shell command that writes to CLAUDE.md, CLAUDE.local.md, `.claude/rules/` or a profile asks first. |
 | `search_streak.py` | From the 6th search in a row with nothing read: a reminder to check MAP.md, never a stop. A shell read (also after `cd <dir> &&`) resets the count. Main session only. |
