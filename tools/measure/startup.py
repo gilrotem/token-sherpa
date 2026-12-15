@@ -17,6 +17,7 @@ import os
 import statistics
 import sys
 import time
+from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _groups import ROOT, group_of, parse_groups  # noqa: E402
@@ -40,7 +41,7 @@ def main() -> None:
         env = group_of(os.path.basename(os.path.dirname(p)), groups)
         if not env:
             continue
-        seen, ctxs, pending = set(), [], {}
+        seen, ctxs, pending, started = set(), [], {}, ""
         for line in open(p, encoding="utf-8", errors="replace"):
             try:
                 j = json.loads(line)
@@ -52,6 +53,10 @@ def main() -> None:
                 k = (m.get("id"), j.get("requestId"))
                 if u and k not in seen:
                     seen.add(k)
+                    started = started or j.get("timestamp") or ""
+                    if started and datetime.fromisoformat(started.replace("Z", "+00:00")).timestamp() < since:
+                        ctxs = []
+                        break                                # the session began before the window
                     ctxs.append((u.get("input_tokens") or 0) + (u.get("cache_creation_input_tokens") or 0)
                                 + (u.get("cache_read_input_tokens") or 0))
                 if len(ctxs) <= 15:

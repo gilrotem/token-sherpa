@@ -42,8 +42,8 @@ serves that session only. A mechanism can force the choice to be made; it cannot
 | start_session naming TOP | `ask` |
 | start_session fork, cloud, offer or proposal start | allow |
 
-History: in the author's week, 742 subagent launches passed an explicit `model=opus`; 50-80% of launches per
-environment ran on Opus or inherited the parent's model, a large share read-only by their own brief. The first
+History: in the author's week, 148 of 229 subagent launches passed an explicit `model=opus`; 69% of all launches
+ran on Opus or inherited the parent's model, a large share read-only by their own brief. The first
 version answered that with a fixed role table (a whitelist of agent types allowed the build tier, and a
 UserPromptSubmit hook, `owner_intent.py`, that let a model the owner named in the session pass for its
 sub-tasks). Both were removed on 2026-12-08: a role table decides the model before the task is read, and the

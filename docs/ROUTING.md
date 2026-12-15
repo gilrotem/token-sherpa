@@ -2,7 +2,7 @@
 
 The routing map answers one question for every session: *where is the thing the owner just named?* Without
 it, a session searches. Each search is a full-context model call, and in the author's measurements the
-worst 10% of sessions made 6-15 searches in a row before reading anything (one environment: 38). Smarter
+week held 11 runs of 6 or more searches before reading anything (the longest: 17). Smarter
 models search harder, not smarter.
 
 ## What it is

@@ -30,9 +30,9 @@ working day went into measuring seven days of local transcripts. What turned up:
 |---|---|
 | Instruction files (the CLAUDE.md chain) | 1.5K-6.9K tokens per environment. **Not** the problem. |
 | Fixed load on every call, every subagent included | **~60K tokens** (tool schemas, app-injected tools, system prompt, deferred tool names, skills and agent listings, MCP instructions; the split is estimated) |
-| Orientation reads | Sessions grew from ~90-103K at call 1 to ~125-154K by call 10, mostly by reading whole state and log files at start (a 1.2 MB decision log, its 125 KB index). 117 whole reads of text files over 40 KB in a week. |
-| Model routing | **742 subagent launches with an explicit `model=opus` in 7 days.** In each environment 50-80% of launches ran on Opus or inherited the parent's model, a large share read-only by their own brief. Sonnet-defined role agents were overridden to Opus by the caller up to 84 times. |
-| Getting lost | **~4,600 file-search calls a week** across 8 environments (5-10% of all tool calls). Worst 10% of sessions: 6-15 searches in a row before reading anything; one environment hit 38. |
+| Orientation reads | Sessions grew from ~90-103K at call 1 to ~125-154K by call 10, mostly by reading whole state and log files at start (a 1.2 MB decision log, its 125 KB index). 26 whole reads of text files over 40 KB in a week. |
+| Model routing | **148 of 229 subagent launches passed an explicit `model=opus` in 7 days**; with those that inherited the parent's model, 69%. 89% of all subagent calls ran on Opus. Sonnet-defined role agents were overridden to Opus by the caller 8 times that week, 35 the week before. |
+| Getting lost | **2,866 file-search calls a week** (12.5% of all tool calls). 11 runs of 6 or more searches before reading anything; the longest was 17. |
 | A map already existed | in fragments ("Truth map", "Where things live", decision indexes, page maps, registries), mapping truth files but not the things the owner names in conversation, never growing, never passed to subagents. |
 | Rules without enforcement | "Sonnet for read-only" was written in some places and enforced nowhere. Agents edited protected instruction files through `python`/`sed`, which Edit-based permission rules never see. |
 
@@ -44,7 +44,7 @@ Everything in this kit follows from four facts.
 
 1. **Every call re-sends the whole context.** Cost is roughly *context per call x number of calls*. A 150K
    session doing 100 calls reads 15M tokens of cache.
-2. **Cache reads cost about 0.1x of input; cache writes 1.25-2x.** Warm long sessions are cheap per call. An
+2. **Cache reads cost 0.025-0.1x of input, by model (0.05x on Opus 5.5 and Sonnet 5.5); cache writes 1.25-2x.** Warm long sessions are cheap per call. An
    idle session past its cache lifetime pays a full write on the next message.
 3. **A subagent starts from the fixed load** (~72K in the author's setup) before it reads anything. Ten
    "quick" subagents are 720K before any work; on the wrong tier, at a higher price per token.
@@ -197,8 +197,8 @@ python tools/routing/mine_streaks.py --days 14    # search streaks: owner's word
 
 All read-only and local. Take a 7-day baseline, install, work normally for a week, run again. Targets the
 author set for the map: search calls per session -40%, long streaks -70%, false denies under 5%, start-up
-cost at most +1.5K tokens per project. Those "after" numbers were not in at the time of publishing: treat
-them as targets, not results. [docs/MEASURE.md](docs/MEASURE.md).
+cost at most +1.5K tokens per project. One of the four was met; the results are in
+[docs/MEASURE.md](docs/MEASURE.md#results-three-periods).
 
 ## The plan -> build -> judge loop
 
@@ -252,7 +252,7 @@ Details and a six-line acceptance list: [docs/LOOP.md](docs/LOOP.md).
   app's `start_session` tool, and transcript attachment types are what was observed at the time of writing.
   The measurement scripts read undocumented transcript fields.
 - **Numbers are one owner's.** Measured on one person's ten projects over one week; the fixed-load split is
-  an estimate; the map's "after" targets were not yet measured at publishing.
+  an estimate; the periods after the install are short (5.5 and 4.5 days) and held different work.
 
 ## Every file
 

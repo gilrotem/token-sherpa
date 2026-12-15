@@ -13,7 +13,7 @@ de-duplicated by (message id, request id); and `<synthetic>` messages are not re
 
 - Every call re-sends the whole context. Cost is roughly **context per call x number of calls**. A 150K
   session doing 100 calls reads 15M tokens of cache.
-- Cache reads are billed at about 0.1x of input; cache writes at 1.25x-2x. Long sessions are cheap per call
+- Cache reads are billed at 0.025-0.1x of input by model (0.05x on Opus 5.5 and Sonnet 5.5); cache writes at 1.25x-2x. Long sessions are cheap per call
   while warm; an idle session past its cache lifetime pays a full write on the next message.
 - A subagent starts from the fixed load (in the author's setup ~72K: system prompt, tools, skills listing,
   instruction files) before it reads anything. Ten "quick" subagents are 720K before any work.
@@ -52,15 +52,42 @@ written for this kit from the author's ad-hoc tally), except rows marked estimat
 | ...deferred tool names (account-level connectors) | ~8-9K | `startparts.py` |
 | ...skills listing / agent listing / MCP instructions | ~8K / ~2K / ~2-3K | `startparts.py` |
 | Context growth, call 1 to call 10 | ~90-103K to ~125-154K | `startup.py` |
-| Whole reads of text files over 40 KB | 117 in a week | `startup.py` + transcript tally |
-| Subagent launches with explicit `model=opus` | 742 in 7 days | `launches.py` |
-| Launches on Opus or inheriting the parent, per environment | 50-80% | `launches.py` |
-| Sonnet-defined role agents overridden to Opus by the caller | up to 84 | `launches.py` |
-| File-search calls | ~4,600 a week across 8 environments (5-10% of all tool calls) | `launches.py` |
-| Worst 10% of sessions | 6-15 searches in a row before a read (one environment: 38) | `mine_streaks.py` |
+| Whole reads of text files over 40 KB | 26 in a week | `startup.py` + transcript tally |
+| Subagent launches with explicit `model=opus` | 148 of 229 in 7 days | `launches.py` |
+| Launches on Opus or inheriting the parent | 69% | `launches.py` |
+| Sonnet-defined role agents overridden to Opus by the caller | 8 (35 the week before) | `launches.py` |
+| File-search calls | 2,866 a week (12.5% of all tool calls) | `weekly.py` |
+| Runs of 6+ searches before a read, main sessions | 11 in a week, the longest 17 | transcript tally |
 
 Token counts from character lengths are estimates (ASCII ~3.5-4 chars/token, other scripts ~1.6). Usage
 blocks are exact.
+
+**Corrected 2026-12-15.** The first version of this table said 742, 117, 84 and ~4,600. Those tallies picked files by
+modification date and then counted every call ever written in them. The numbers above count each call by its own
+timestamp, on one computer.
+
+## Results: three periods
+
+One computer. Before: 2026-11-27 to 12-03. Kit on: 12-05 to 12-10 12:49. Most hooks off: from then to 12-14.
+Dollars are API list prices, used only to compare.
+
+| Metric | Before | Kit on | Most hooks off |
+|---|---|---|---|
+| Cost per call | $0.110 | $0.086 | $0.113 |
+| Cost per call, main / subagent | $0.128 / $0.088 | $0.097 / $0.065 | $0.123 / $0.094 |
+| Mean context per call, main / subagent | 245K / 186K | 215K / 143K | 277K / 164K |
+| Subagent calls on Opus | 89% | 57% | 60% |
+| Context at call 1 / call 10 (median) | 97K / 138K | 84K / 122K | 87K / 131K |
+| Searches per main session | 6.3 | 4.4 | 5.2 |
+| Runs of 6+ searches per 100 main sessions | 6.9 | 3.4 | 6.5 |
+| Calls measured | 18,824 | 9,665 | 8,690 |
+
+- Targets: searches per session -31% (target -40%, missed); long runs about -50% on 11 against 4 (target -70%,
+  missed); false denies missed (68% of denies were followed by the same tool again); start-up context fell 13K (met).
+- Cost per call moved between $0.105 and $0.136 in the three weeks before the kit, so the drop is outside that range
+  but not by much.
+- Until 2026-12-08 the model guard enforced a role-to-model table: 45% of subagent calls ran on Opus. From then it
+  only required a call to name some model: 83%, on about 1,000 calls, 42% of them from one project.
 
 ## Before and after
 
@@ -78,7 +105,7 @@ One standing report that compares two windows (or the last N weeks) on normalise
 workload can vary 30x from one day to the next. Raw totals appear only as context.
 
     python tools/measure/weekly.py --a 2026-11-27:2026-12-04 --b 2026-12-04:2026-12-11 [--group name=substr ...]
-                                   [--json out.json] [--md out.md] [--tz +02:00]
+                                   [--json out.json] [--md out.md] [--tz +02:00] [--exclude substr ...]
     python tools/measure/weekly.py --weeks 2        # last N complete 7-day windows ending today
 
 Dates are inclusive start, exclusive end, in the `--tz` offset (default: local time). A call belongs to a
@@ -112,6 +139,9 @@ Shares and ratios that do not involve cost are exact.
 `permissionDecisionReason` or `blocking error`; its reason is the first 40 characters after the marker, with
 digits replaced by `N`. A compaction is a `compact_boundary` system line, or a compact summary with no
 boundary just before it. Subagent launches are `Agent`/`Task` calls in main transcripts.
+
+**More than one computer.** Transcripts copied in from another machine are counted like local ones: after such a copy
+the same two dates gave 35,489 calls instead of 18,824. Skip them with `--exclude <part of the folder name>`.
 
 ## Other things worth checking
 

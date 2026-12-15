@@ -5,7 +5,8 @@
 Reads Agent tool calls from main-session transcripts. "(inherit)" means no model was passed, so the agent's
 own definition or CLAUDE_CODE_SUBAGENT_MODEL decided it. Search calls use the search_streak definition
 (routing_lib.tool_is_search). This is the measurement that shows whether read-only work runs on the
-expensive tier. Read-only. Stdlib only.
+expensive tier. A call counts by its own timestamp, once per tool-use id: the file date only skips old files
+(before 2026-12-15 a touched file was counted with its whole history). Read-only. Stdlib only.
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ import json
 import os
 import sys
 import time
+from datetime import datetime
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, _HERE)
@@ -39,6 +41,7 @@ def main() -> None:
     launches = collections.defaultdict(collections.Counter)
     searches = collections.Counter()
     tools = collections.Counter()
+    seen = set()
     for p in glob.glob(os.path.join(ROOT, "*", "*.jsonl")):
         if os.path.getmtime(p) < since:
             continue
@@ -55,9 +58,15 @@ def main() -> None:
             m = j.get("message") or {}
             if j.get("type") != "assistant" or not isinstance(m.get("content"), list):
                 continue
-            for b in m["content"]:
-                if not isinstance(b, dict) or b.get("type") != "tool_use":
+            try:
+                if datetime.fromisoformat((j.get("timestamp") or "").replace("Z", "+00:00")).timestamp() < since:
                     continue
+            except ValueError:
+                continue
+            for b in m["content"]:
+                if not isinstance(b, dict) or b.get("type") != "tool_use" or b.get("id") in seen:
+                    continue
+                seen.add(b.get("id"))
                 name, ti = b.get("name") or "", b.get("input") or {}
                 tools[env] += 1
                 if name in ("Agent", "Task"):

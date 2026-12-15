@@ -160,7 +160,7 @@ class Win:
         return self.start <= t < self.end
 
 
-def scan(wins: list[Win], groups, prices) -> dict:
+def scan(wins: list[Win], groups, prices, exclude=()) -> dict:
     earliest = min(w.start for w in wins).timestamp()
     seen_calls, seen_tools, seen_results, seen_lines = set(), set(), set(), set()
     files, skipped = 0, 0
@@ -190,7 +190,7 @@ def scan(wins: list[Win], groups, prices) -> dict:
                 continue
             parts = os.path.relpath(p, ROOT).split(os.sep)
             grp = group_of(parts[0], groups)
-            if not grp:
+            if not grp or any(x.lower() in parts[0].lower() for x in exclude):
                 continue
             is_sub_file = "subagents" in parts
             session = parts[1] if is_sub_file else f[:-6]
@@ -521,6 +521,8 @@ def main() -> None:
     ap.add_argument("--b", default="", help="window B, YYYY-MM-DD:YYYY-MM-DD (end exclusive)")
     ap.add_argument("--weeks", type=int, default=0, help="last N complete 7-day windows ending today")
     ap.add_argument("--group", action="append", default=[])
+    ap.add_argument("--exclude", action="append", default=[], help="skip transcript folders whose name contains "
+                    "this (repeatable), e.g. transcripts copied in from another computer")
     ap.add_argument("--tz", default="", help="UTC offset such as +02:00 (default: local time)")
     ap.add_argument("--json", default="")
     ap.add_argument("--md", default="")
@@ -541,7 +543,8 @@ def main() -> None:
     else:
         raise SystemExit("give --a and --b, or --weeks N")
     prices = load_prices()
-    meta = scan(wins, parse_groups(a.group), prices)
+    meta = scan(wins, parse_groups(a.group), prices, [x for x in a.exclude if x])
+    meta["exclude"] = a.exclude
     meta["placeholder_prices"] = not prices_path()
     meta["prices"] = prices
     ms = [metrics(w) for w in wins]
