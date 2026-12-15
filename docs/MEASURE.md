@@ -73,6 +73,9 @@ Dollars are API list prices, used only to compare.
 
 | Metric | Before | Kit on | Most hooks off |
 |---|---|---|---|
+| Cost per owner message | $2.91 | $1.27 | $2.27 |
+| ...without the largest project | $2.35 | $1.42 | $1.60 |
+| Model calls per owner message | 26 | 15 | 20 |
 | Cost per call | $0.110 | $0.086 | $0.113 |
 | Cost per call, main / subagent | $0.128 / $0.088 | $0.097 / $0.065 | $0.123 / $0.094 |
 | Mean context per call, main / subagent | 245K / 186K | 215K / 143K | 277K / 164K |
@@ -82,12 +85,18 @@ Dollars are API list prices, used only to compare.
 | Runs of 6+ searches per 100 main sessions | 6.9 | 3.4 | 6.5 |
 | Calls measured | 18,824 | 9,665 | 8,690 |
 
-- Targets: searches per session -31% (target -40%, missed); long runs about -50% on 11 against 4 (target -70%,
-  missed); false denies missed (68% of denies were followed by the same tool again); start-up context fell 13K (met).
-- Cost per call moved between $0.105 and $0.136 in the three weeks before the kit, so the drop is outside that range
-  but not by much.
+- **This does not show that the hooks caused the saving.** Effort was lowered and an unused connector removed on the
+  install day, and the projects changed between periods. Outside the largest project most of the saving stayed after
+  the hooks were removed, while the maps and the written rules remained.
+- Cost per owner message was $2.87-3.44 in the three weeks before. Messages are counted by pattern, so approximately.
+- Cost per call is a poor measure alone: it fell 23% between two of those weeks with no kit.
+- Nothing here measures output quality. Commits per active hour did not rise with the kit.
+- Targets: searches per session about -30% (target -40%, missed; sessions were also shorter); runs of 6+ searches, 11
+  against 4, too few to tell; false denies not measured properly (the identical call was sent again after 7 of 55
+  denies); start-up context fell 13K instead of growing, part of it the removed connector.
 - Until 2026-12-08 the model guard enforced a role-to-model table: 45% of subagent calls ran on Opus. From then it
-  only required a call to name some model: 83%, on about 1,000 calls, 42% of them from one project.
+  only required a call to name some model: 83%, on about 1,000 calls, 42% of them from one project. After the guard was
+  removed: 83% in the largest project, 16% in all the others.
 
 ## Before and after
 

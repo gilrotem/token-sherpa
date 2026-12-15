@@ -197,7 +197,7 @@ python tools/routing/mine_streaks.py --days 14    # search streaks: owner's word
 
 All read-only and local. Take a 7-day baseline, install, work normally for a week, run again. Targets the
 author set for the map: search calls per session -40%, long streaks -70%, false denies under 5%, start-up
-cost at most +1.5K tokens per project. One of the four was met; the results are in
+cost at most +1.5K tokens per project. The results, and what they cannot show, are in
 [docs/MEASURE.md](docs/MEASURE.md#results-three-periods).
 
 ## The plan -> build -> judge loop
